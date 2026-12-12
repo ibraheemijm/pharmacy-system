@@ -52,3 +52,8 @@ Riverpod + طبقات: `data` (Drift/Repositories) · `domain` (قواعد ال�
 التشغيلة تحفظ `costTotal` للكمية المستلمة كاملة (`qtyReceivedBase`) وليس سعر الحبة، فتكلفة أي بيع جزئي = `costTotal × الكمية ÷ qtyReceivedBase` دون فقد دقة. كل حركة مخزون تحمل `costAmount` موقّعاً، وقيمة المخزون = SUM(costAmount).
 - أسعار البيع في `product_units.salePrice` (لكل وحدة). تجاوز سعر لكل تشغيلة مؤجل حتى تظهر الحاجة.
 - أسماء الأصناف المولَّدة: عند غموض الجمع/المفرد استخدم `@DataClassName('...')` صراحةً (مثل Batch).
+
+## D-017 — الجداول الدفترية ممنوعة التعديل على مستوى القاعدة
+Triggers في SQLite تمنع UPDATE وDELETE على: stock_movements, payments, sales_returns(+items), customer_ledger, supplier_ledger, supplier_returns(+items), audit_log. التصحيح بحركة معاكسة فقط. (الـ Trigger يعمل لكل صف، لذا اختبره دائماً بصف موجود.)
+- أرصدة العملاء/الموردين = SUM(amount) من الدفتر (`customerBalance`, `supplierBalance`)، موجب = مدين لنا / ندين له.
+- الدفعات: `payments.method` ∈ {cash, bank}؛ الآجل ليس طريقة دفع بل `invoices.dueAmount` + قيد في customer_ledger.

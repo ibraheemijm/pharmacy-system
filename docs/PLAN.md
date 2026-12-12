@@ -17,11 +17,11 @@
 - [x] P1-04 suppliers, customers
 - [x] P1-05 purchases, purchase_items, batches (رقم التشغيلة، الصلاحية، التكلفة، سعر البيع)
 - [x] P1-06 stock_movements (شراء/بيع/مرتجع/تالف/جرد/تسوية) + View الرصيد
-- [ ] P1-07 shifts, invoices, invoice_items, payments (كاش/تحويل/آجل/مقسم)
-- [ ] P1-08 returns (مرتجع مبيعات مربوط بالتشغيلة الأصلية)، supplier_returns
-- [ ] P1-09 expenses, customer_ledger (ذمم)، supplier_ledger
-- [ ] P1-10 audit_log, sync_outbox, app_settings
-- [ ] P1-11 اختبارات: الرصيد = مجموع الحركات، لا حذف فعلي
+- [x] P1-07 shifts, invoices, invoice_items, payments (كاش/تحويل/آجل/مقسم)
+- [x] P1-08 returns (مرتجع مبيعات مربوط بالتشغيلة الأصلية)، supplier_returns
+- [x] P1-09 expenses, customer_ledger (ذمم)، supplier_ledger
+- [x] P1-10 audit_log, sync_outbox, app_settings
+- [x] P1-11 اختبارات: الرصيد = مجموع الحركات، لا حذف فعلي
 
 ## P2 — قواعد العمل (دوال نقية + اختبارات)
 - [ ] P2-01 تحويل الوحدات

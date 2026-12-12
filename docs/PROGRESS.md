@@ -3,9 +3,10 @@
 > يُحدَّث بعد **كل** مهمة. لا تحذف مدخلات قديمة.
 
 ## NEXT — الخطوة التالية بدقة
-- المهمة: **P1-07** `shifts, invoices, invoice_items, payments` في `lib/data/db/tables/sales_tables.dart`، ثم **P1-08** المرتجعات، **P1-09** expenses وledgers، **P1-10** audit_log وsync_outbox، **P1-11** اختبارات اللاحذف. كلها schemaVersion=4 في كتلة `if (from < 4)` جديدة.
-- الجداول الدفترية (stock_movements, payments, customer_ledger, supplier_ledger, audit_log, المرتجعات) تستخدم `AppendOnlyColumns` وتُمنع عليها UPDATE/DELETE بـ Triggers في `_createViews` (D-005).
-- الرصيد = SUM(amount) من دفتر العميل/المورد عبر Views.
+- المرحلة P1 مكتملة (schemaVersion=4، 28 اختباراً ناجحاً). ابدأ **P2-01** تحويل الوحدات: ملف `lib/domain/units.dart` دوال نقية (بلا Drift/Flutter): `toBase(quantityUnits, factor)`، `splitIntoUnits(baseQty, ladder)` (مثلاً 125 حبة = 1 علبة + 2 شريط + 5 حبات)، `formatStock(...)` بالعربية. اختبارات في `test/domain/`.
+- ثم P2-02 FEFO: دالة نقية تأخذ قائمة تشغيلات (id, expiry, availableQty) وكمية مطلوبة وتاريخ اليوم وتُرجع تقسيم الكمية على التشغيلات (الأقرب انتهاءً أولاً، تتجاهل المنتهية)، وتُرجع النقص إن لم تكفِ.
+- ثم P2-03 حساب الفاتورة، P2-04 مطابقة الوردية، P2-05 الربح (D-016: تكلفة = costTotal×qty÷qtyReceivedBase مع تقريب موثّق)، P2-06 رادار الصلاحية.
+- كل المبالغ integer (D-006). لا تستورد Drift داخل lib/domain.
 - أخطاء/عوائق معلّقة: لا شيء.
 
 ---
@@ -21,6 +22,13 @@
 ```
 
 ---
+
+### 2026-12-12 — P1-07..P1-11 (اكتمال المرحلة P1)
+- ما تم: shifts, invoices, invoice_items, payments, sales_returns(+items), expenses, customer_ledger, supplier_ledger, supplier_returns(+items), audit_log, sync_outbox؛ Views أرصدة العملاء والموردين؛ Triggers تمنع تعديل/حذف الجداول الدفترية؛ schemaVersion=4.
+- الملفات: lib/data/db/tables/{sales,finance,system}_tables.dart, app_database.dart, test/data/{sales_tables,append_only}_test.dart
+- الاختبارات: CI نجح — 28 اختباراً، analyze بلا مشاكل.
+- قرارات/ملاحظات: D-017. أول محاولة فشلت لأن اختبار الـ Trigger كان على جدول فارغ (الـ Trigger يعمل لكل صف).
+- Commit: ea20bdb
 
 ### 2026-12-12 — P1-05, P1-06
 - ما تم: purchases, batches, purchase_items, stock_movements (append-only logic)، View `v_batch_stock`، دوال `batchStock/productStock` في AppDatabase؛ schemaVersion=3.
