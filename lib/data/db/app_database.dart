@@ -4,8 +4,11 @@ import 'package:drift_flutter/drift_flutter.dart';
 import 'tables/auth_tables.dart';
 import 'tables/base_columns.dart';
 import 'tables/catalog_tables.dart';
+import 'tables/finance_tables.dart';
 import 'tables/inventory_tables.dart';
 import 'tables/party_tables.dart';
+import 'tables/sales_tables.dart';
+import 'tables/system_tables.dart';
 
 part 'app_database.g.dart';
 
@@ -39,6 +42,19 @@ class AppSettings extends Table {
     Batches,
     PurchaseItems,
     StockMovements,
+    Shifts,
+    Invoices,
+    InvoiceItems,
+    Payments,
+    SalesReturns,
+    SalesReturnItems,
+    Expenses,
+    CustomerLedger,
+    SupplierLedger,
+    SupplierReturns,
+    SupplierReturnItems,
+    AuditLog,
+    SyncOutbox,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -49,7 +65,7 @@ class AppDatabase extends _$AppDatabase {
       AppDatabase(driftDatabase(name: 'pharmacy_system'));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -87,13 +103,66 @@ class AppDatabase extends _$AppDatabase {
             }
             await _createViews();
           }
+          if (from < 4) {
+            // P1-07..P1-10: sales, returns, finance ledgers, audit, outbox.
+            for (final t in <TableInfo>[
+              shifts,
+              invoices,
+              invoiceItems,
+              payments,
+              salesReturns,
+              salesReturnItems,
+              expenses,
+              customerLedger,
+              supplierLedger,
+              supplierReturns,
+              supplierReturnItems,
+              auditLog,
+              syncOutbox,
+            ]) {
+              await m.createTable(t);
+            }
+            await _createViews();
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
         },
       );
 
-  /// Read-only views. `IF NOT EXISTS` keeps this safe to call from any step.
+  static const _appendOnlyTables = <String>[
+    'stock_movements',
+    'payments',
+    'sales_returns',
+    'sales_return_items',
+    'customer_ledger',
+    'supplier_ledger',
+    'supplier_returns',
+    'supplier_return_items',
+    'audit_log',
+  ];
+
+  /// Current debt of a customer (positive = customer owes us).
+  Future<int> customerBalance(String customerId) async {
+    final row = await customSelect(
+      'SELECT COALESCE(SUM(amount), 0) AS b FROM customer_ledger WHERE customer_id = ?',
+      variables: [Variable.withString(customerId)],
+      readsFrom: {customerLedger},
+    ).getSingle();
+    return row.read<int>('b');
+  }
+
+  /// Current debt to a supplier (positive = we owe the supplier).
+  Future<int> supplierBalance(String supplierId) async {
+    final row = await customSelect(
+      'SELECT COALESCE(SUM(amount), 0) AS b FROM supplier_ledger WHERE supplier_id = ?',
+      variables: [Variable.withString(supplierId)],
+      readsFrom: {supplierLedger},
+    ).getSingle();
+    return row.read<int>('b');
+  }
+
+  /// Read-only views and append-only triggers. `IF NOT EXISTS` keeps this safe to call from any step.
   /// Stock is always computed from movements, never stored (D-004).
   Future<void> _createViews() async {
     await customStatement('''
@@ -104,6 +173,26 @@ SELECT batch_id, product_id,
 FROM stock_movements
 GROUP BY batch_id, product_id
 ''');
+    await customStatement('''
+CREATE VIEW IF NOT EXISTS v_customer_balance AS
+SELECT customer_id, SUM(amount) AS balance
+FROM customer_ledger GROUP BY customer_id
+''');
+    await customStatement('''
+CREATE VIEW IF NOT EXISTS v_supplier_balance AS
+SELECT supplier_id, SUM(amount) AS balance
+FROM supplier_ledger GROUP BY supplier_id
+''');
+    // Append-only guarantee (D-005): ledgers can never be changed or deleted.
+    for (final t in _appendOnlyTables) {
+      for (final op in ['UPDATE', 'DELETE']) {
+        await customStatement('''
+CREATE TRIGGER IF NOT EXISTS trg_${t}_no_${op.toLowerCase()}
+BEFORE $op ON $t
+BEGIN SELECT RAISE(ABORT, 'append-only table: $t'); END
+''');
+      }
+    }
   }
 
   /// Current stock of one batch in base units.
