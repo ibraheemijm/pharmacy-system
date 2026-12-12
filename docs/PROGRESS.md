@@ -3,10 +3,11 @@
 > يُحدَّث بعد **كل** مهمة. لا تحذف مدخلات قديمة.
 
 ## NEXT — الخطوة التالية بدقة
-- المهمة: **P1-01** جداول users, roles, permissions في `lib/data/db/tables/` (ملف لكل مجموعة جداول مع `part`/imports حسب أسلوب Drift)، وسجّلها في `@DriftDatabase`، وارفع `schemaVersion` إلى 2 مع خطوة `onUpgrade` (`if (from < 2) m.createTable(...)`).
-- كل الجداول: مفتاح UUID نصي (D-003)، `updatedAt`، `deletedAt` nullable، `createdBy` حيث يلزم (D-007). نقود = integer (D-006).
-- اختبار لكل مجموعة جداول في `test/data/` بـ `NativeDatabase.memory()`، ثم push وانتظر CI (D-014).
-- أخطاء/عوائق معلّقة: لا شيء. المرحلة P0 مكتملة.
+- المهمة: **P1-05** جداول المشتريات والتشغيلات: `purchases`, `purchase_items`, `batches` (رقم التشغيلة، تاريخ الصلاحية، تكلفة الوحدة الأساسية، سعر البيع، supplierId، productId) في ملف `lib/data/db/tables/inventory_tables.dart`. ثم **P1-06** `stock_movements` (+ View الرصيد) ثم P1-07.
+- شكل الحركة: `batchId`, `productId`, `type` (purchase/sale/return/damage/count/adjust/expiry_writeoff), `quantityBase` (موجب/سالب بالوحدة الأساسية), `unitCost`, `refType`, `refId`, `createdBy`، لا تُعدَّل ولا تُحذف (D-005).
+- ارفع `schemaVersion` إلى 3 مع كتلة `if (from < 3)` جديدة (لا تعدّل كتلة from<2).
+- أي عمود يستخدم `clientDefault` بدالة مخصصة يجب أن تكون عامة ومستوردة في app_database.dart (انظر newUuid).
+- أخطاء/عوائق معلّقة: لا شيء.
 
 ---
 
@@ -21,6 +22,13 @@
 ```
 
 ---
+
+### 2026-12-12 — P1-01..P1-04
+- ما تم: جداول roles, permissions, role_permissions, users, products, product_barcodes, product_units, suppliers, customers؛ BaseColumns (UUID، createdAt/updatedAt/deletedAt)؛ schemaVersion=2 مع ترحيل.
+- الملفات: lib/data/db/tables/{base_columns,auth_tables,catalog_tables,party_tables}.dart, app_database.dart, test/data/catalog_tables_test.dart
+- الاختبارات: CI نجح — 11 اختباراً (FK مفعّل، باركود فريد، معامل الوحدة > 0).
+- قرارات/ملاحظات: Drift ينسخ تعبيرات clientDefault إلى الكود المولَّد، لذا الدالة يجب أن تكون عامة (newUuid) ومستوردة في app_database.dart. تعليق ignore لـ recursive_getters.
+- Commit: 2fb60f9
 
 ### 2026-12-12 — P0-03, P0-04, P0-05 (اكتمال المرحلة P0)
 - ما تم: الثيم (D-012) وRTL وعنوان عربي؛ CI يعمل على كل push؛ قاعدة Drift (`AppDatabase`، جدول `app_settings`، MigrationStrategy، PRAGMA foreign_keys).

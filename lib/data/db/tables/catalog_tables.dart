@@ -32,8 +32,8 @@ class ProductBarcodes extends Table with BaseColumns {
 class ProductUnits extends Table with BaseColumns {
   TextColumn get productId => text().references(Products, #id)();
   TextColumn get name => text()();
-  // ignore: recursive_getters
   IntColumn get factorToBase =>
+      // ignore: recursive_getters
       integer().check(factorToBase.isBiggerThanValue(0))();
   BoolColumn get isBase => boolean().withDefault(const Constant(false))();
 

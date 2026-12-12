@@ -11,10 +11,10 @@
 - [x] P0-05 إعداد Drift + نظام Migrations + اختبار فتح القاعدة
 
 ## P1 — نموذج البيانات (Drift)
-- [ ] P1-01 users, roles, permissions
-- [ ] P1-02 products (+ product_barcodes متعددة، active_ingredient، تصنيف، وصفة/مراقب، min_stock)
-- [ ] P1-03 product_units (علبة/شريط/حبة + معامل التحويل)
-- [ ] P1-04 suppliers, customers
+- [x] P1-01 users, roles, permissions
+- [x] P1-02 products (+ product_barcodes متعددة، active_ingredient، تصنيف، وصفة/مراقب، min_stock)
+- [x] P1-03 product_units (علبة/شريط/حبة + معامل التحويل)
+- [x] P1-04 suppliers, customers
 - [ ] P1-05 purchases, purchase_items, batches (رقم التشغيلة، الصلاحية، التكلفة، سعر البيع)
 - [ ] P1-06 stock_movements (شراء/بيع/مرتجع/تالف/جرد/تسوية) + View الرصيد
 - [ ] P1-07 shifts, invoices, invoice_items, payments (كاش/تحويل/آجل/مقسم)
