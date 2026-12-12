@@ -47,3 +47,8 @@ Riverpod + طبقات: `data` (Drift/Repositories) · `domain` (قواعد ال�
 ## D-015 — الكود المولَّد
 ملفات `*.g.dart` (Drift/build_runner) غير مُتتبَّعة في git (موجودة في .gitignore). يولّدها CI بـ `dart run build_runner build --delete-conflicting-outputs`. جداول Drift تُعرَّف كلها في `lib/data/db/` وتُسجَّل في `@DriftDatabase(tables: [...])` داخل `app_database.dart`.
 - الخط: لا خط عربي مضمَّن حالياً؛ الثيم يعتمد Segoe UI/Tahoma المتوفرين في ويندوز.
+
+## D-016 — تكلفة التشغيلة كإجمالي
+التشغيلة تحفظ `costTotal` للكمية المستلمة كاملة (`qtyReceivedBase`) وليس سعر الحبة، فتكلفة أي بيع جزئي = `costTotal × الكمية ÷ qtyReceivedBase` دون فقد دقة. كل حركة مخزون تحمل `costAmount` موقّعاً، وقيمة المخزون = SUM(costAmount).
+- أسعار البيع في `product_units.salePrice` (لكل وحدة). تجاوز سعر لكل تشغيلة مؤجل حتى تظهر الحاجة.
+- أسماء الأصناف المولَّدة: عند غموض الجمع/المفرد استخدم `@DataClassName('...')` صراحةً (مثل Batch).

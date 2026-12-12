@@ -3,10 +3,9 @@
 > يُحدَّث بعد **كل** مهمة. لا تحذف مدخلات قديمة.
 
 ## NEXT — الخطوة التالية بدقة
-- المهمة: **P1-05** جداول المشتريات والتشغيلات: `purchases`, `purchase_items`, `batches` (رقم التشغيلة، تاريخ الصلاحية، تكلفة الوحدة الأساسية، سعر البيع، supplierId، productId) في ملف `lib/data/db/tables/inventory_tables.dart`. ثم **P1-06** `stock_movements` (+ View الرصيد) ثم P1-07.
-- شكل الحركة: `batchId`, `productId`, `type` (purchase/sale/return/damage/count/adjust/expiry_writeoff), `quantityBase` (موجب/سالب بالوحدة الأساسية), `unitCost`, `refType`, `refId`, `createdBy`، لا تُعدَّل ولا تُحذف (D-005).
-- ارفع `schemaVersion` إلى 3 مع كتلة `if (from < 3)` جديدة (لا تعدّل كتلة from<2).
-- أي عمود يستخدم `clientDefault` بدالة مخصصة يجب أن تكون عامة ومستوردة في app_database.dart (انظر newUuid).
+- المهمة: **P1-07** `shifts, invoices, invoice_items, payments` في `lib/data/db/tables/sales_tables.dart`، ثم **P1-08** المرتجعات، **P1-09** expenses وledgers، **P1-10** audit_log وsync_outbox، **P1-11** اختبارات اللاحذف. كلها schemaVersion=4 في كتلة `if (from < 4)` جديدة.
+- الجداول الدفترية (stock_movements, payments, customer_ledger, supplier_ledger, audit_log, المرتجعات) تستخدم `AppendOnlyColumns` وتُمنع عليها UPDATE/DELETE بـ Triggers في `_createViews` (D-005).
+- الرصيد = SUM(amount) من دفتر العميل/المورد عبر Views.
 - أخطاء/عوائق معلّقة: لا شيء.
 
 ---
@@ -22,6 +21,13 @@
 ```
 
 ---
+
+### 2026-12-12 — P1-05, P1-06
+- ما تم: purchases, batches, purchase_items, stock_movements (append-only logic)، View `v_batch_stock`، دوال `batchStock/productStock` في AppDatabase؛ schemaVersion=3.
+- الملفات: lib/data/db/tables/inventory_tables.dart, base_columns.dart (AppendOnlyColumns), app_database.dart, test/data/inventory_tables_test.dart
+- الاختبارات: CI نجح — 18 اختباراً (الرصيد = مجموع الحركات، نوع حركة غير معروف مرفوض، كمية صفرية مرفوضة).
+- قرارات/ملاحظات: D-016. `Batches` يحتاج @DataClassName('Batch').
+- Commit: eb9639b
 
 ### 2026-12-12 — P1-01..P1-04
 - ما تم: جداول roles, permissions, role_permissions, users, products, product_barcodes, product_units, suppliers, customers؛ BaseColumns (UUID، createdAt/updatedAt/deletedAt)؛ schemaVersion=2 مع ترحيل.
