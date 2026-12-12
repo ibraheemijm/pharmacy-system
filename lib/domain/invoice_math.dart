@@ -1,4 +1,4 @@
-/// Invoice arithmetic. All amounts are integers in minor currency units (D-006).
+// Invoice arithmetic. All amounts are integers in minor currency units (D-006).
 
 class LineInput {
   const LineInput({

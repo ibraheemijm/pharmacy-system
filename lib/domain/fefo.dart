@@ -1,4 +1,4 @@
-/// FEFO (first expired, first out) batch allocation (D-009). Pure function.
+// FEFO (first expired, first out) batch allocation (D-009). Pure function.
 
 class BatchStock {
   const BatchStock({
