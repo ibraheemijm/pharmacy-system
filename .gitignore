@@ -2,3 +2,4 @@
 *.db
 build/
 .dart_tool/
+*.g.dart
