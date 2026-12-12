@@ -43,3 +43,7 @@ Riverpod + طبقات: `data` (Drift/Repositories) · `domain` (قواعد ال�
 بيئة النموذج (Claude) لا تستطيع تشغيل Flutter محلياً (تنزيل Dart SDK محجوب). لذلك كل تحقق (analyze/test/build_runner) يتم عبر GitHub Actions: ادفع الكود ثم اقرأ النتيجة بـ `gh api repos/ibraheemijm/pharmacy-system/actions/runs` (والسجلات من `.../actions/jobs/<id>/logs`). لا تعلّم مهمة `[x]` قبل نجاح CI. إن كان Flutter متاحاً محلياً في جلسة ما فاستخدمه مباشرة.
 - `bootstrap.yml` (تشغيل يدوي workflow_dispatch) يولّد مجلد windows ويحل إصدارات الحزم؛ لا حاجة لإعادة تشغيله إلا عند تغيير المنصة.
 - نسخة Flutter الحالية تعتبر `package:flutter/material.dart` متقادمة؛ نستخدم `package:material_ui/material_ui.dart`. التحليل بـ `--no-fatal-infos` حتى لا تُفشل تحذيرات الإهمال البناء.
+
+## D-015 — الكود المولَّد
+ملفات `*.g.dart` (Drift/build_runner) غير مُتتبَّعة في git (موجودة في .gitignore). يولّدها CI بـ `dart run build_runner build --delete-conflicting-outputs`. جداول Drift تُعرَّف كلها في `lib/data/db/` وتُسجَّل في `@DriftDatabase(tables: [...])` داخل `app_database.dart`.
+- الخط: لا خط عربي مضمَّن حالياً؛ الثيم يعتمد Segoe UI/Tahoma المتوفرين في ويندوز.
