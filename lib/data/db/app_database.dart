@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
 import 'tables/auth_tables.dart';
+import 'tables/base_columns.dart';
 import 'tables/catalog_tables.dart';
 import 'tables/party_tables.dart';
 
