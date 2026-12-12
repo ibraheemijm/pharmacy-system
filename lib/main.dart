@@ -1,8 +1,10 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'ui/auth/auth_gate.dart';
 import 'ui/theme/app_theme.dart';
 
-void main() => runApp(const PharmacyApp());
+void main() => runApp(const ProviderScope(child: PharmacyApp()));
 
 class PharmacyApp extends StatelessWidget {
   const PharmacyApp({super.key});
@@ -18,7 +20,7 @@ class PharmacyApp extends StatelessWidget {
         textDirection: TextDirection.rtl,
         child: child ?? const SizedBox.shrink(),
       ),
-      home: const Scaffold(body: Center(child: Text('نظام الصيدلية'))),
+      home: const AuthGate(),
     );
   }
 }
