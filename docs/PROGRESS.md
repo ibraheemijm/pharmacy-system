@@ -3,10 +3,10 @@
 > يُحدَّث بعد **كل** مهمة. لا تحذف مدخلات قديمة.
 
 ## NEXT — الخطوة التالية بدقة
-- المرحلة P1 مكتملة (schemaVersion=4، 28 اختباراً ناجحاً). ابدأ **P2-01** تحويل الوحدات: ملف `lib/domain/units.dart` دوال نقية (بلا Drift/Flutter): `toBase(quantityUnits, factor)`، `splitIntoUnits(baseQty, ladder)` (مثلاً 125 حبة = 1 علبة + 2 شريط + 5 حبات)، `formatStock(...)` بالعربية. اختبارات في `test/domain/`.
-- ثم P2-02 FEFO: دالة نقية تأخذ قائمة تشغيلات (id, expiry, availableQty) وكمية مطلوبة وتاريخ اليوم وتُرجع تقسيم الكمية على التشغيلات (الأقرب انتهاءً أولاً، تتجاهل المنتهية)، وتُرجع النقص إن لم تكفِ.
-- ثم P2-03 حساب الفاتورة، P2-04 مطابقة الوردية، P2-05 الربح (D-016: تكلفة = costTotal×qty÷qtyReceivedBase مع تقريب موثّق)، P2-06 رادار الصلاحية.
-- كل المبالغ integer (D-006). لا تستورد Drift داخل lib/domain.
+- المرحلتان P0 وP1 وP2 مكتملتان (58 اختباراً). ابدأ المرحلة P3 (الدخول والورديات). تحتاج طبقة مستودعات (Repositories) فوق Drift:
+  - **P3-01:** أضف `crypto: ^3.0.0` يدوياً إلى pubspec (لا يمكن تشغيل flutter pub add هنا؛ CI يحل القفل). ملف `lib/domain/pin_hash.dart` (دالة نقية: sha256 مع salt عشوائي و10000 تكرار + مقارنة ثابتة الزمن) مع اختبارات، ثم `lib/data/repositories/auth_repository.dart` (إنشاء مستخدم، تحقق PIN، صلاحيات الدور)، ثم شاشة الدخول مع Riverpod (`lib/ui/auth/`). أنشئ دور `owner` ومستخدماً افتراضياً عند أول تشغيل (seed) في migration/onCreate.
+  - ثم P3-02 فتح الوردية (منع البيع بدونها: دالة في ShiftRepository تُرجع الوردية المفتوحة)، P3-03 إغلاق الوردية باستخدام `reconcileShift`، P3-04 المصروفات.
+- القواعد من D-018: تقريب التكلفة داخل معاملة البيع؛ المبالغ integer.
 - أخطاء/عوائق معلّقة: لا شيء.
 
 ---
@@ -22,6 +22,12 @@
 ```
 
 ---
+
+### 2026-12-12 — P2-01..P2-06 (اكتمال المرحلة P2)
+- ما تم: lib/domain/{units,fefo,invoice_math,shift_math,profit_math,expiry_radar}.dart دوال نقية: تحويل الوحدات وتنسيق الرصيد، توزيع FEFO، حساب الفاتورة والخصومات والآجل، مطابقة الوردية، تكلفة الصرف والربح الحقيقي، رادار الصلاحية والنواقص.
+- الاختبارات: CI نجح — 58 اختباراً، analyze بلا مشاكل.
+- قرارات/ملاحظات: D-018 (تكلفة الصرف من المتبقي، قاعدة الصلاحية الموحّدة).
+- Commit: 595a14f
 
 ### 2026-12-12 — P1-07..P1-11 (اكتمال المرحلة P1)
 - ما تم: shifts, invoices, invoice_items, payments, sales_returns(+items), expenses, customer_ledger, supplier_ledger, supplier_returns(+items), audit_log, sync_outbox؛ Views أرصدة العملاء والموردين؛ Triggers تمنع تعديل/حذف الجداول الدفترية؛ schemaVersion=4.

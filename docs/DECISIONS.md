@@ -57,3 +57,8 @@ Riverpod + طبقات: `data` (Drift/Repositories) · `domain` (قواعد ال�
 Triggers في SQLite تمنع UPDATE وDELETE على: stock_movements, payments, sales_returns(+items), customer_ledger, supplier_ledger, supplier_returns(+items), audit_log. التصحيح بحركة معاكسة فقط. (الـ Trigger يعمل لكل صف، لذا اختبره دائماً بصف موجود.)
 - أرصدة العملاء/الموردين = SUM(amount) من الدفتر (`customerBalance`, `supplierBalance`)، موجب = مدين لنا / ندين له.
 - الدفعات: `payments.method` ∈ {cash, bank}؛ الآجل ليس طريقة دفع بل `invoices.dueAmount` + قيد في customer_ledger.
+
+## D-018 — حساب تكلفة الصرف من المتبقي (يُحسِّن D-016)
+تكلفة أي صرف من تشغيلة = `costOfIssue(remainingCost, remainingQty, qty)` حيث المتبقي من View `v_batch_stock` (cost, qty). تقريب نصف لأعلى، وصرف كل المتبقي يعيد المتبقي تماماً، فلا يتراكم أي فرق تقريب. تُحسب التكلفة داخل معاملة البيع نفسها (D-008) قبل إدراج حركة المخزون.
+- قواعد الصلاحية الموحّدة: التشغيلة تُباع حتى يوم انتهائها (شاملاً) وتُعتبر منتهية بعد ذلك، في FEFO وفي رادار الصلاحية. المقارنة بالتاريخ فقط (UTC) بلا وقت.
+- طبقة `lib/domain/` دوال نقية بلا Drift أو Flutter (D-013).
