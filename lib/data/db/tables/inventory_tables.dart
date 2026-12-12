@@ -1,3 +1,4 @@
+// ignore_for_file: recursive_getters
 import 'package:drift/drift.dart';
 
 import 'auth_tables.dart';
@@ -37,6 +38,7 @@ class Purchases extends Table with BaseColumns {
 /// Cost is kept as a total for the whole received quantity so that cost of
 /// goods for any partial sale is `costTotal * qty / qtyReceivedBase` with no
 /// precision lost on per-pill prices (D-016).
+@DataClassName('Batch')
 class Batches extends Table with BaseColumns {
   TextColumn get productId => text().references(Products, #id)();
   TextColumn get supplierId => text().nullable().references(Suppliers, #id)();
@@ -44,7 +46,6 @@ class Batches extends Table with BaseColumns {
   TextColumn get batchNumber => text()();
   DateTimeColumn get expiryDate => dateTime()();
   IntColumn get costTotal => integer()();
-  // ignore: recursive_getters
   IntColumn get qtyReceivedBase =>
       integer().check(qtyReceivedBase.isBiggerThanValue(0))();
 }
@@ -53,7 +54,6 @@ class PurchaseItems extends Table with BaseColumns {
   TextColumn get purchaseId => text().references(Purchases, #id)();
   TextColumn get productId => text().references(Products, #id)();
   TextColumn get batchId => text().references(Batches, #id)();
-  // ignore: recursive_getters
   IntColumn get quantityBase =>
       integer().check(quantityBase.isBiggerThanValue(0))();
   IntColumn get lineCost => integer()();
@@ -65,11 +65,9 @@ class PurchaseItems extends Table with BaseColumns {
 class StockMovements extends Table with AppendOnlyColumns {
   TextColumn get batchId => text().references(Batches, #id)();
   TextColumn get productId => text().references(Products, #id)();
-  // ignore: recursive_getters
   TextColumn get type => text().check(type.isIn(movementTypes))();
 
   /// Signed quantity in the product's base unit.
-  // ignore: recursive_getters
   IntColumn get quantityBase => integer().check(quantityBase.equals(0).not())();
 
   /// Signed cost value of this movement (same sign as quantityBase).

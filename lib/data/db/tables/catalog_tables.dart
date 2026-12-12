@@ -1,3 +1,4 @@
+// ignore_for_file: recursive_getters
 import 'package:drift/drift.dart';
 
 import 'base_columns.dart';
@@ -33,7 +34,6 @@ class ProductUnits extends Table with BaseColumns {
   TextColumn get productId => text().references(Products, #id)();
   TextColumn get name => text()();
   IntColumn get factorToBase =>
-      // ignore: recursive_getters
       integer().check(factorToBase.isBiggerThanValue(0))();
   BoolColumn get isBase => boolean().withDefault(const Constant(false))();
 
