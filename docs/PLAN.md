@@ -4,8 +4,8 @@
 كل مهمة صغيرة بما يكفي لإنجازها والالتزام بها في جلسة واحدة.
 
 ## P0 — التأسيس
-- [ ] P0-01 إنشاء مشروع Flutter (windows) وهيكل المجلدات حسب D-013
-- [ ] P0-02 إضافة الحزم: drift, riverpod, go_router, uuid, intl, sqlite3 (+ sqlcipher إن أمكن)
+- [x] P0-01 إنشاء مشروع Flutter (windows) وهيكل المجلدات حسب D-013
+- [x] P0-02 إضافة الحزم: drift, riverpod, go_router, uuid, intl, sqlite3 (+ sqlcipher إن أمكن) (sqlcipher مؤجل إلى P6-02؛ حزمة sqlite3_flutter_libs منتهية EOL ــ تُزال في P0-05)
 - [ ] P0-03 الثيم والألوان @pharmacy_ui_style ودعم RTL والخط العربي
 - [ ] P0-04 إعداد `analysis_options` وCI على GitHub Actions (analyze + test)
 - [ ] P0-05 إعداد Drift + نظام Migrations + اختبار فتح القاعدة
