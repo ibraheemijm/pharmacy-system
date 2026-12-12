@@ -17,6 +17,7 @@ jobs:
         run: |
           flutter create --platforms=windows --org com.hogan3d --project-name pharmacy_system .
           git checkout -- lib test pubspec.yaml analysis_options.yaml
+          rm -f test/widget_test.dart
       - name: Resolve dependencies (latest compatible)
         run: |
           flutter pub add flutter_riverpod go_router drift drift_flutter sqlite3_flutter_libs path_provider path uuid intl
