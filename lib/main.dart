@@ -1,4 +1,3 @@
-import 'package:flutter/widgets.dart' show TextDirection;
 import 'package:material_ui/material_ui.dart';
 
 import 'ui/theme/app_theme.dart';
