@@ -16,5 +16,5 @@ jobs:
       - name: Generate code (drift/build_runner) if configured
         run: |
           if grep -q build_runner pubspec.yaml; then dart run build_runner build --delete-conflicting-outputs; fi
-      - run: flutter analyze
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test

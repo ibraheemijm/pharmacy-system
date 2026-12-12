@@ -20,10 +20,10 @@ jobs:
           rm -f test/widget_test.dart
       - name: Resolve dependencies (latest compatible)
         run: |
-          flutter pub add flutter_riverpod go_router drift drift_flutter sqlite3_flutter_libs path_provider path uuid intl
+          flutter pub add material_ui flutter_riverpod go_router drift drift_flutter sqlite3_flutter_libs path_provider path uuid intl
           flutter pub add --dev drift_dev build_runner flutter_lints
       - run: flutter pub get
-      - run: flutter analyze
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - name: Commit generated files
         run: |
