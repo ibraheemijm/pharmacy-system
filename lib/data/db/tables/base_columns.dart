@@ -21,3 +21,15 @@ mixin BaseColumns on Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+
+/// Immutable ledger rows (stock movements, payments, audit log): only an id
+/// and a creation time. No `updatedAt`/`deletedAt` because rows never change
+/// (D-005); sync pulls them by `createdAt`.
+mixin AppendOnlyColumns on Table {
+  TextColumn get id => text().clientDefault(newUuid)();
+  DateTimeColumn get createdAt =>
+      dateTime().clientDefault(() => DateTime.now().toUtc())();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
