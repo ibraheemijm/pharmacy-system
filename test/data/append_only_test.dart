@@ -35,10 +35,28 @@ void main() {
       db.customStatement('DELETE FROM audit_log'),
       throwsA(anything),
     );
+
+    final p = await db
+        .into(db.products)
+        .insertReturning(ProductsCompanion.insert(name: 'A'));
+    final b = await db.into(db.batches).insertReturning(BatchesCompanion.insert(
+          productId: p.id,
+          batchNumber: 'B',
+          expiryDate: DateTime.utc(2028, 1, 1),
+          costTotal: 10,
+          qtyReceivedBase: 10,
+        ));
+    await db.into(db.stockMovements).insert(StockMovementsCompanion.insert(
+        batchId: b.id, productId: p.id, type: 'purchase', quantityBase: 10));
     await expectLater(
       db.customStatement("UPDATE stock_movements SET note = 'x'"),
       throwsA(anything),
     );
+    await expectLater(
+      db.customStatement('DELETE FROM stock_movements'),
+      throwsA(anything),
+    );
+    expect(await db.productStock(p.id), 10);
   });
 
   test('syncable tables use soft delete columns', () async {
