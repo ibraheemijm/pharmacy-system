@@ -24,8 +24,8 @@ CREATE TABLE products (
   min_stock INTEGER NOT NULL DEFAULT 0,
   is_active INTEGER NOT NULL DEFAULT 1
 )''');
-      raw.execute("INSERT INTO products (id, created_at, updated_at, name, "
-          "trade_name, active_ingredient) VALUES "
+      raw.execute('INSERT INTO products (id, created_at, updated_at, name, '
+          'trade_name, active_ingredient) VALUES '
           "('p1', 0, 0, 'أموكسيسيلين', 'Amoxil', 'Amoxicillin')");
       raw.execute('PRAGMA user_version = 4');
     }));
