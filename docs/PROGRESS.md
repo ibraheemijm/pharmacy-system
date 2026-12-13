@@ -3,9 +3,9 @@
 > يُحدَّث بعد **كل** مهمة. لا تحذف مدخلات قديمة.
 
 ## NEXT — الخطوة التالية بدقة
-- **P4-04** البدائل (F2): أضف `ProductRepository.alternatives(productId)` = أصناف فعّالة بنفس `activeIngredient` (بعد `normalizeSearch`) غير الصنف نفسه، مرتبة بالمتوفر أولاً ثم الأرخص (سعر الوحدة الأكبر)؛ حوار F2 يعمل على السطر المحدد في السلة (`cartProvider.selected`) أو على آخر نتيجة بحث، ويضيف البديل المختار. أضف `AlternativesIntent` handler في HomeShell (D-022) وفق نمط `openCatalogFlow` في `lib/ui/pos/pos_actions.dart`.
-- ثم **P4-05** تعليق الفاتورة (F4)، **P4-06** الدفع (F8/F12 والآجل؛ ارفض `cart.hasUnpriced`)، **P4-07** حفظ البيع في معاملة واحدة (D-008)، P4-08 مرتجعات، P4-09 طباعة.
-- أخطاء/عوائق معلّقة: لا شيء. (آخر بناء ويندوز عند d524bd9/9221707 يشمل الأصناف والمشتريات؛ أعد تشغيله بعد P4-07 ليجرّب المستخدم البيع.)
+- **P4-05** تعليق الفاتورة واستدعاؤها (F4): السلة الحالية تُحفظ كفاتورة `held` في جداول المبيعات (راجع `sales_tables.dart`: invoices/invoice_items وحالة `held`؛ تذكّر أن الإغلاق يُمنع مع فواتير معلّقة D-020) دون أي حركة مخزون. أضف `SaleRepository.hold(cart lines, shiftId, userId)`، `listHeld(shiftId)`، `resume(id)` (يُرجع الأسطر ويحذف المعلّقة حذفاً ناعماً أو يغيّر حالتها)، وحوار F4: إن كانت السلة غير فارغة فعلّقها (ثم أفرغها)، وإن كانت فارغة فاعرض المعلّقات لاستدعاء إحداها. `HoldInvoiceIntent` handler في HomeShell بنمط `pos_actions.dart`. أعد بناء `ProductHit` للأسطر المستدعاة بـ `ProductRepository.search/_hitsForIds` (قد تحتاج دالة عامة `hitsByIds`) لأن المخزون قد تغيّر.
+- ثم **P4-06** الدفع (F8/F12 والآجل؛ ارفض `cart.hasUnpriced`)، **P4-07** حفظ البيع في معاملة واحدة (D-008)، P4-08 مرتجعات، P4-09 طباعة.
+- أخطاء/عوائق معلّقة: لا شيء.
 
 ---
 
@@ -20,6 +20,13 @@
 ```
 
 ---
+
+### 2026-12-13 — P4-04
+- ما تم: `ProductRepository.alternatives(id)` (نفس المادة الفعالة بعد التوحيد العربي/اللاتيني، فعّال فقط، المتوفر أولاً ثم الأرخص لكل وحدة أساسية ثم الاسم)، استخراج `_hitsForIds` من `search`، حوار **F2** (مصدره أعلى نتيجة لما كُتب في البحث وإلا السطر المحدد في السلة) مع إضافة البديل المختار، و`posQueryProvider` يتتبع نص البحث.
+- الملفات: lib/data/repositories/product_repository.dart, lib/ui/pos/{alternatives_dialog,pos_actions,pos_providers,pos_screen}.dart, lib/ui/home/home_shell.dart, test/data/alternatives_test.dart, test/ui/pos_cart_test.dart
+- الاختبارات: CI نجح — 175 اختباراً، analyze بلا ملاحظات (محاولة أولى فشلت بسبب بذر اختبار: البحث عن adol يطابق panadol أيضاً).
+- قرارات/ملاحظات: لا قرار جديد.
+- Commit: ad53f7f
 
 ### 2026-12-13 — P4-03
 - ما تم: سلة البيع (`cart.dart`: إضافة، دمج نفس الصنف، كمية بحدود المخزون بالوحدة الأساسية، تبديل الوحدة، حذف، الإجمالي بـ `computeInvoice`)، قائمة السلة في شاشة البيع (وحدة/−/+/إجمالي السطر/حذف، تحديد سطر)، **Tab** داخل البحث و**F3** لتبديل الوحدة، **F1** دليل الأصناف، إزالة `posPickProvider` المؤقت. `pos_actions.dart` يجمع تدفقات POS.
