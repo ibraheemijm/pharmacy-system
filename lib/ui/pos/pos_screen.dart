@@ -2,13 +2,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/app_providers.dart';
+import '../../data/repositories/product_repository.dart';
 import '../home/home_tab.dart';
+import '../shift/shift_actions.dart' show showSnack;
 import '../shift/shift_dialogs.dart';
 import '../shortcuts/app_shortcuts.dart';
 import 'pos_providers.dart';
+import 'product_hit_tile.dart';
 
-/// Point of sale. P4-01 is the skeleton: search bar, empty cart, totals panel
-/// and the shortcut legend. Search, cart and payment arrive in P4-02..P4-07.
+/// Point of sale. Search is live (P4-02); cart, payment and the sale itself
+/// arrive in P4-03..P4-07.
 class PosScreen extends ConsumerWidget {
   const PosScreen({super.key});
 
@@ -79,6 +82,7 @@ class _PosBody extends ConsumerStatefulWidget {
 
 class _PosBodyState extends ConsumerState<_PosBody> {
   final _search = TextEditingController();
+  String _query = '';
 
   @override
   void dispose() {
@@ -86,9 +90,32 @@ class _PosBodyState extends ConsumerState<_PosBody> {
     super.dispose();
   }
 
+  void _pick(ProductHit hit) {
+    ref.read(posPickProvider.notifier).pick(hit);
+    _search.clear();
+    setState(() => _query = '');
+    ref.read(posSearchFocusNodeProvider).requestFocus();
+  }
+
+  /// Enter (a barcode scanner ends with it): pick the best match.
+  Future<void> _submit() async {
+    final q = _query.trim();
+    if (q.isEmpty) return;
+    final hits = await ref.read(posSearchProvider(q).future);
+    if (!mounted) return;
+    if (hits.isEmpty) {
+      showSnack(context, 'لا توجد نتائج مطابقة');
+      return;
+    }
+    _pick(hits.first);
+  }
+
   @override
   Widget build(BuildContext context) {
     final focusNode = ref.watch(posSearchFocusNodeProvider);
+    final picked = ref.watch(posPickProvider);
+    final q = _query.trim();
+    final results = q.isEmpty ? null : ref.watch(posSearchProvider(q));
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -102,14 +129,46 @@ class _PosBodyState extends ConsumerState<_PosBody> {
             decoration: const InputDecoration(
               hintText: 'ابحث بالباركود أو الاسم أو المادة الفعالة (F1)',
             ),
+            onChanged: (v) => setState(() => _query = v),
+            onSubmitted: (_) => _submit(),
           ),
+          if (results != null)
+            results.when(
+              loading: () => const SizedBox.shrink(),
+              error: (e, _) => Text('خطأ: $e'),
+              data: (hits) => hits.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: Text('لا توجد نتائج مطابقة'),
+                    )
+                  : ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 260),
+                      child: Card(
+                        child: ListView(
+                          shrinkWrap: true,
+                          children: [
+                            for (final h in hits)
+                              ProductHitTile(hit: h, onTap: () => _pick(h)),
+                          ],
+                        ),
+                      ),
+                    ),
+            ),
           const SizedBox(height: 12),
           Expanded(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Expanded(
-                  child: Card(child: Center(child: Text('السلة فارغة'))),
+                Expanded(
+                  child: Card(
+                    child: Center(
+                      child: Text(
+                        picked == null
+                            ? 'السلة فارغة'
+                            : 'المحدد: ${picked.product.name}',
+                      ),
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 12),
                 SizedBox(

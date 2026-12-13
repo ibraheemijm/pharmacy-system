@@ -20,6 +20,10 @@ class Products extends Table with BaseColumns {
   /// Reorder level, expressed in the product's base unit.
   IntColumn get minStock => integer().withDefault(const Constant(0))();
   BoolColumn get isActive => boolean().withDefault(const Constant(true))();
+
+  /// Normalized name + trade name + active ingredient (see `buildSearchKey`).
+  /// Maintained by ProductRepository; used by the POS search (schema v5).
+  TextColumn get searchKey => text().withDefault(const Constant(''))();
 }
 
 /// A product can have several barcodes (manufacturers change them).

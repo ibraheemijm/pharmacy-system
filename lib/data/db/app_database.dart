@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import '../../domain/search_text.dart';
 import 'tables/auth_tables.dart';
 import 'tables/base_columns.dart';
 import 'tables/catalog_tables.dart';
@@ -65,7 +66,7 @@ class AppDatabase extends _$AppDatabase {
       AppDatabase(driftDatabase(name: 'pharmacy_system'));
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -123,6 +124,23 @@ class AppDatabase extends _$AppDatabase {
               await m.createTable(t);
             }
             await _createViews();
+          }
+          if (from < 5) {
+            // P4-02: normalized, Arabic-aware search column on products.
+            final cols = await customSelect("PRAGMA table_info('products')").get();
+            final hasKey = cols.any((c) => c.read<String>('name') == 'search_key');
+            if (!hasKey) await m.addColumn(products, products.searchKey);
+            for (final p in await select(products).get()) {
+              await (update(products)..where((t) => t.id.equals(p.id))).write(
+                ProductsCompanion(
+                  searchKey: Value(buildSearchKey(
+                    name: p.name,
+                    tradeName: p.tradeName,
+                    activeIngredient: p.activeIngredient,
+                  )),
+                ),
+              );
+            }
           }
         },
         beforeOpen: (details) async {

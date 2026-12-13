@@ -4,6 +4,7 @@ import 'auth/session.dart';
 import 'db/app_database.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/expense_repository.dart';
+import 'repositories/product_repository.dart';
 import 'repositories/shift_repository.dart';
 
 /// The single local database. Tests override it with an in-memory one.
@@ -23,6 +24,10 @@ final shiftRepositoryProvider = Provider<ShiftRepository>(
 
 final expenseRepositoryProvider = Provider<ExpenseRepository>(
   (ref) => ExpenseRepository(ref.watch(databaseProvider)),
+);
+
+final productRepositoryProvider = Provider<ProductRepository>(
+  (ref) => ProductRepository(ref.watch(databaseProvider)),
 );
 
 /// True on first run (no users yet): show the owner setup screen.
