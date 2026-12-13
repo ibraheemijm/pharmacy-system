@@ -84,3 +84,10 @@ PBKDF2-HMAC-SHA256، 20000 تكرار، salt عشوائي 16 بايت لكل م�
 - لم يُربط Tab عالمياً (يكسر التنقل بين الحقول)؛ تبديل الوحدة بـ Tab يُربط داخل حقل البحث فقط في P4-03.
 - الاختبار: `focusHome(tester)` ثم `tester.sendKeyEvent(...)`؛ لا تعتمد على autofocus.
 - هبوط المستخدم بعد الدخول على تبويب «البيع»؛ إن لم تكن لديه صلاحية `sale.create` فعلى «الوردية».
+
+## D-023 — بناء ويندوز وتسليم النسخة التجريبية
+- workflow «Windows build» (`.github/workflows/windows.yml`) يدوي فقط (workflow_dispatch) لتوفير دقائق ويندوز. يشغّل اختبارات `test/data` و`test/domain` على ويندوز الحقيقي ثم `flutter build windows --release` ويرفع الحزمة artifact باسم `pharmacy-system-windows` (زر Run workflow في تبويب Actions، أو `gh api -X POST repos/<owner>/pharmacy-system/actions/workflows/windows.yml/dispatches -f ref=main`).
+- صورة ويندوز في GitHub تفتقد `unzip` فلا تعمل `subosito/flutter-action` هناك؛ يُثبَّت Flutter عبر `git clone -b stable`.
+- تأكّد أن `sqlite3.dll` ضمن الحزمة (يُطبع في سجل الخطوة «List bundled native libraries»): المضمَّن حالياً dartjni.dll وflutter_windows.dll وsqlite3.dll. لذلك إزالة sqlite3_flutter_libs (P0-05) سليمة.
+- بيئة Claude لا تستطيع تنزيل الـ artifact (النطاق محجوب)؛ المستخدم ينزّله من واجهة GitHub.
+- شغّل هذا الـ workflow عند كل معلم (نهاية مرحلة) ليتمكن المستخدم من التجربة.

@@ -9,7 +9,7 @@
 - [x] P0-03 الثيم والألوان @pharmacy_ui_style ودعم RTL والخط العربي
 - [x] P0-04 إعداد `analysis_options` وCI على GitHub Actions (analyze + test)
 - [x] P0-05 إعداد Drift + نظام Migrations + اختبار فتح القاعدة
-- [~] P0-06 بناء ويندوز في GitHub Actions (يدوي) وتسليم الملف التنفيذي كـ artifact، مع اختبار قاعدة البيانات على ويندوز نفسه (مضاف لاحقاً لاكتشاف مشاكل sqlite مبكراً)
+- [x] P0-06 بناء ويندوز في GitHub Actions (يدوي) وتسليم الملف التنفيذي كـ artifact، مع اختبار قاعدة البيانات على ويندوز نفسه (مضاف لاحقاً لاكتشاف مشاكل sqlite مبكراً)
 
 ## P1 — نموذج البيانات (Drift)
 - [x] P1-01 users, roles, permissions
