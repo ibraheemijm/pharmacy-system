@@ -26,6 +26,7 @@ void main() {
     await enterKey(tester, 'login_username', 'sara');
     await enterKey(tester, 'login_pin', '1357');
     await tapKey(tester, 'login_button');
+    await tapKey(tester, 'nav_shift'); // lands on POS; shift tab is explicit
     expect(find.text('لا توجد وردية مفتوحة'), findsOneWidget);
 
     // open the shift with 5000 in the drawer
@@ -79,6 +80,7 @@ void main() {
     await enterKey(tester, 'login_username', 'sara');
     await enterKey(tester, 'login_pin', '1357');
     await tapKey(tester, 'login_button');
+    await tapKey(tester, 'nav_shift'); // lands on POS; shift tab is explicit
 
     await tapKey(tester, 'open_shift_button');
     await enterKey(tester, 'opening_cash_field', '12.5');
