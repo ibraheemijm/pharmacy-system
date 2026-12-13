@@ -97,6 +97,23 @@ class ProductHit {
       [for (final u in units) UnitLevel(u.name, u.factorToBase)];
 }
 
+/// A product with everything the edit form needs.
+class ProductDetails {
+  const ProductDetails({
+    required this.product,
+    required this.units,
+    required this.barcodes,
+  });
+
+  final Product product;
+
+  /// Active units, biggest first.
+  final List<ProductUnit> units;
+
+  /// Active barcodes, oldest first.
+  final List<String> barcodes;
+}
+
 typedef _Clean = ({
   String name,
   String? tradeName,
@@ -256,6 +273,139 @@ class ProductRepository {
     } else if (existing.productId != productId) {
       throw DuplicateBarcodeException(barcode);
     }
+  }
+
+  Future<ProductDetails?> details(String productId) async {
+    final product = await (_db.select(_db.products)
+          ..where((p) => p.id.equals(productId) & p.deletedAt.isNull()))
+        .getSingleOrNull();
+    if (product == null) return null;
+    final units = await (_db.select(_db.productUnits)
+          ..where((u) => u.productId.equals(productId) & u.deletedAt.isNull())
+          ..orderBy([(u) => OrderingTerm.desc(u.factorToBase)]))
+        .get();
+    final codes = await (_db.select(_db.productBarcodes)
+          ..where((b) => b.productId.equals(productId) & b.deletedAt.isNull())
+          ..orderBy([(b) => OrderingTerm.asc(b.createdAt)]))
+        .get();
+    return ProductDetails(
+      product: product,
+      units: units,
+      barcodes: [for (final c in codes) c.barcode],
+    );
+  }
+
+  /// Replaces the product's data with [input]. Units are matched by `id`
+  /// (new ones inserted, missing ones soft-deleted); barcodes are matched by
+  /// value. Stock and invoices are unaffected because they use base units and
+  /// frozen unit snapshots (D-004, D-016).
+  Future<Product> update(
+    String productId,
+    ProductInput input, {
+    String? userId,
+  }) {
+    final v = _validate(input);
+    return _db.transaction(() async {
+      final existing = await (_db.select(_db.products)
+            ..where((p) => p.id.equals(productId) & p.deletedAt.isNull()))
+          .getSingleOrNull();
+      if (existing == null) throw StateError('product not found: $productId');
+      final now = _clock().toUtc();
+
+      await (_db.update(_db.products)..where((p) => p.id.equals(productId)))
+          .write(ProductsCompanion(
+        name: Value(v.name),
+        tradeName: Value(v.tradeName),
+        activeIngredient: Value(v.activeIngredient),
+        category: Value(v.category),
+        dosageForm: Value(v.dosageForm),
+        manufacturer: Value(v.manufacturer),
+        requiresPrescription: Value(input.requiresPrescription),
+        isControlled: Value(input.isControlled),
+        minStock: Value(input.minStock),
+        isActive: Value(input.isActive),
+        searchKey: Value(buildSearchKey(
+          name: v.name,
+          tradeName: v.tradeName,
+          activeIngredient: v.activeIngredient,
+        )),
+        updatedAt: Value(now),
+      ));
+
+      final currentUnits = await (_db.select(_db.productUnits)
+            ..where(
+                (u) => u.productId.equals(productId) & u.deletedAt.isNull()))
+          .get();
+      final kept = <String>{};
+      for (final u in v.units) {
+        ProductUnit? match;
+        for (final c in currentUnits) {
+          if (u.id != null && c.id == u.id) match = c;
+        }
+        if (match != null) {
+          final unitId = match.id;
+          kept.add(unitId);
+          await (_db.update(_db.productUnits)
+                ..where((x) => x.id.equals(unitId)))
+              .write(ProductUnitsCompanion(
+            name: Value(u.name),
+            factorToBase: Value(u.factor),
+            isBase: Value(u.factor == 1),
+            salePrice: Value(u.salePrice),
+            updatedAt: Value(now),
+          ));
+        } else {
+          await _db.into(_db.productUnits).insert(
+                ProductUnitsCompanion.insert(
+                  productId: productId,
+                  name: u.name,
+                  factorToBase: u.factor,
+                  isBase: Value(u.factor == 1),
+                  salePrice: Value(u.salePrice),
+                ),
+              );
+        }
+      }
+      for (final c in currentUnits) {
+        if (kept.contains(c.id)) continue;
+        await (_db.update(_db.productUnits)..where((x) => x.id.equals(c.id)))
+            .write(ProductUnitsCompanion(
+          deletedAt: Value(now),
+          updatedAt: Value(now),
+        ));
+      }
+
+      final currentCodes = await (_db.select(_db.productBarcodes)
+            ..where(
+                (b) => b.productId.equals(productId) & b.deletedAt.isNull()))
+          .get();
+      final wanted = v.barcodes.toSet();
+      for (final c in currentCodes) {
+        if (wanted.contains(c.barcode)) continue;
+        await (_db.update(_db.productBarcodes)
+              ..where((x) => x.id.equals(c.id)))
+            .write(ProductBarcodesCompanion(
+          deletedAt: Value(now),
+          updatedAt: Value(now),
+        ));
+      }
+      final have = currentCodes.map((c) => c.barcode).toSet();
+      for (final b in v.barcodes) {
+        if (!have.contains(b)) await _attachBarcode(productId, b, now);
+      }
+
+      await writeAudit(
+        _db,
+        action: 'product.update',
+        at: now,
+        userId: userId,
+        entityType: 'product',
+        entityId: productId,
+        detailsJson: jsonEncode({'name': v.name}),
+      );
+      return (_db.select(_db.products)..where((p) => p.id.equals(productId)))
+          .getSingle();
+    });
   }
 
   /// Searches products for the POS and the product list.

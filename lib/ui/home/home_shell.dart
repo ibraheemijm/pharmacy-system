@@ -5,6 +5,7 @@ import '../../data/app_providers.dart';
 import '../../domain/permissions.dart';
 import '../pos/pos_providers.dart';
 import '../pos/pos_screen.dart';
+import '../products/products_screen.dart';
 import '../shift/shift_actions.dart';
 import '../shift/shift_panel.dart';
 import '../shortcuts/app_shortcuts.dart';
@@ -21,7 +22,11 @@ class HomeShell extends ConsumerWidget {
     final canSell = session?.can(Perm.saleCreate) ?? false;
     final selected = ref.watch(homeTabProvider);
     // Users who cannot sell never land on the POS tab.
-    final tab = (selected == HomeTab.pos && !canSell) ? HomeTab.shift : selected;
+    final canManage = session?.can(Perm.productManage) ?? false;
+    // Users never land on a tab they are not allowed to use.
+    var tab = selected;
+    if (tab == HomeTab.pos && !canSell) tab = HomeTab.shift;
+    if (tab == HomeTab.products && !canManage) tab = HomeTab.shift;
 
     return Shortcuts(
       shortcuts: appShortcutMap,
@@ -80,14 +85,25 @@ class HomeShell extends ConsumerWidget {
                             .read(homeTabProvider.notifier)
                             .select(HomeTab.shift),
                       ),
+                      if (canManage)
+                        ListTile(
+                          key: const Key('nav_products'),
+                          selected: tab == HomeTab.products,
+                          title: const Text('الأصناف'),
+                          onTap: () => ref
+                              .read(homeTabProvider.notifier)
+                              .select(HomeTab.products),
+                        ),
                     ],
                   ),
                 ),
                 const VerticalDivider(width: 1),
                 Expanded(
-                  child: tab == HomeTab.pos
-                      ? const PosScreen()
-                      : const ShiftPanel(),
+                  child: switch (tab) {
+                    HomeTab.pos => const PosScreen(),
+                    HomeTab.shift => const ShiftPanel(),
+                    HomeTab.products => const ProductsScreen(),
+                  },
                 ),
               ],
             ),

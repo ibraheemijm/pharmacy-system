@@ -36,7 +36,10 @@ Future<void> tapKey(WidgetTester tester, String key) async {
 }
 
 Future<void> enterKey(WidgetTester tester, String key, String text) async {
-  await tester.enterText(find.byKey(Key(key)), text);
+  final finder = find.byKey(Key(key));
+  await tester.ensureVisible(finder);
+  await tester.pump();
+  await tester.enterText(finder, text);
   await tester.pump();
 }
 
