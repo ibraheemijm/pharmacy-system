@@ -2,29 +2,98 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/app_providers.dart';
+import '../../domain/permissions.dart';
+import '../pos/pos_providers.dart';
+import '../pos/pos_screen.dart';
+import '../shift/shift_actions.dart';
 import '../shift/shift_panel.dart';
+import '../shortcuts/app_shortcuts.dart';
+import 'home_tab.dart';
 
-/// Placeholder main screen; POS and the other modules plug in here (P4+).
+/// Signed-in shell: side navigation, the active tab, and the global keyboard
+/// layer (D-022).
 class HomeShell extends ConsumerWidget {
   const HomeShell({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('مرحباً، ${session?.user.displayName ?? ''}'),
-        actions: [
-          TextButton(
-            onPressed: () => ref.read(sessionProvider.notifier).signOut(),
-            child: const Text(
-              'تسجيل الخروج',
-              style: TextStyle(color: Color(0xFFFFFFFF)),
+    final canSell = session?.can(Perm.saleCreate) ?? false;
+    final selected = ref.watch(homeTabProvider);
+    // Users who cannot sell never land on the POS tab.
+    final tab = (selected == HomeTab.pos && !canSell) ? HomeTab.shift : selected;
+
+    return Shortcuts(
+      shortcuts: appShortcutMap,
+      child: Actions(
+        actions: <Type, Action<Intent>>{
+          CloseShiftIntent: CallbackAction<CloseShiftIntent>(
+            onInvoke: (_) {
+              closeCurrentShiftFlow(context, ref);
+              return null;
+            },
+          ),
+          FocusSearchIntent: CallbackAction<FocusSearchIntent>(
+            onInvoke: (_) {
+              final node = ref.read(posSearchFocusNodeProvider);
+              if (node.context != null) node.requestFocus();
+              return null;
+            },
+          ),
+        },
+        child: Focus(
+          autofocus: true,
+          child: Scaffold(
+            appBar: AppBar(
+              title: Text('مرحباً، ${session?.user.displayName ?? ''}'),
+              actions: [
+                TextButton(
+                  onPressed: () => ref.read(sessionProvider.notifier).signOut(),
+                  child: const Text(
+                    'تسجيل الخروج',
+                    style: TextStyle(color: Color(0xFFFFFFFF)),
+                  ),
+                ),
+              ],
+            ),
+            body: Row(
+              children: [
+                SizedBox(
+                  key: const Key('home_nav'),
+                  width: 170,
+                  child: Column(
+                    children: [
+                      if (canSell)
+                        ListTile(
+                          key: const Key('nav_pos'),
+                          selected: tab == HomeTab.pos,
+                          title: const Text('البيع'),
+                          onTap: () => ref
+                              .read(homeTabProvider.notifier)
+                              .select(HomeTab.pos),
+                        ),
+                      ListTile(
+                        key: const Key('nav_shift'),
+                        selected: tab == HomeTab.shift,
+                        title: const Text('الوردية'),
+                        onTap: () => ref
+                            .read(homeTabProvider.notifier)
+                            .select(HomeTab.shift),
+                      ),
+                    ],
+                  ),
+                ),
+                const VerticalDivider(width: 1),
+                Expanded(
+                  child: tab == HomeTab.pos
+                      ? const PosScreen()
+                      : const ShiftPanel(),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
-      body: const ShiftPanel(),
     );
   }
 }

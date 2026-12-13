@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pharmacy_system/data/app_providers.dart';
 import 'package:pharmacy_system/data/db/app_database.dart';
+import 'package:pharmacy_system/data/repositories/auth_repository.dart';
+import 'package:pharmacy_system/domain/permissions.dart';
 import 'package:pharmacy_system/main.dart';
 
 /// Lets real async work (database) and fake-async frames interleave.
@@ -36,4 +38,30 @@ Future<void> tapKey(WidgetTester tester, String key) async {
 Future<void> enterKey(WidgetTester tester, String key, String text) async {
   await tester.enterText(find.byKey(Key(key)), text);
   await tester.pump();
+}
+
+/// Seeds the default roles and one user (cashier `sara` / 1357 by default).
+Future<void> seedUser(
+  WidgetTester tester,
+  AppDatabase db, {
+  String username = 'sara',
+  String pin = '1357',
+  String role = roleCashier,
+}) {
+  return tester.runAsync(() async {
+    final repo = AuthRepository(db);
+    await repo.seedDefaults();
+    await repo.createUser(
+      username: username,
+      displayName: username,
+      pin: pin,
+      roleName: role,
+    );
+  }) as Future<void>;
+}
+
+Future<void> loginAs(WidgetTester tester, String username, String pin) async {
+  await enterKey(tester, 'login_username', username);
+  await enterKey(tester, 'login_pin', pin);
+  await tapKey(tester, 'login_button');
 }
