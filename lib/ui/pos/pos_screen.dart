@@ -97,6 +97,7 @@ class _PosBodyState extends ConsumerState<_PosBody> {
   void _pick(ProductHit hit) {
     addHitToCart(context, ref, hit);
     _search.clear();
+    ref.read(posQueryProvider.notifier).set('');
     setState(() => _query = '');
     ref.read(posSearchFocusNodeProvider).requestFocus();
   }
@@ -146,7 +147,10 @@ class _PosBodyState extends ConsumerState<_PosBody> {
               decoration: const InputDecoration(
                 hintText: 'ابحث بالباركود أو الاسم أو المادة الفعالة (F1)',
               ),
-              onChanged: (v) => setState(() => _query = v),
+              onChanged: (v) {
+                ref.read(posQueryProvider.notifier).set(v);
+                setState(() => _query = v);
+              },
               onSubmitted: (_) => _submit(),
             ),
           ),

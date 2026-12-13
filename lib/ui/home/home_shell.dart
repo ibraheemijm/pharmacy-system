@@ -51,6 +51,14 @@ class HomeShell extends ConsumerWidget {
               return null;
             },
           ),
+          AlternativesIntent: CallbackAction<AlternativesIntent>(
+            onInvoke: (_) {
+              if (ref.read(posSearchFocusNodeProvider).context != null) {
+                openAlternativesFlow(context, ref);
+              }
+              return null;
+            },
+          ),
           ToggleUnitIntent: CallbackAction<ToggleUnitIntent>(
             onInvoke: (_) {
               if (ref.read(posSearchFocusNodeProvider).context != null) {

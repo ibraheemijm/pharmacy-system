@@ -13,11 +13,17 @@ Future<void> prepare(WidgetTester tester, AppDatabase db) async {
     final repo = ProductRepository(db);
     final panadol = await repo.create(const ProductInput(
       name: 'Panadol',
+      activeIngredient: 'Paracetamol',
       units: [
         UnitInput(name: 'حبة', factor: 1, salePrice: 10),
         UnitInput(name: 'شريط', factor: 10, salePrice: 90),
         UnitInput(name: 'علبة', factor: 100, salePrice: 800),
       ],
+    ));
+    await repo.create(const ProductInput(
+      name: 'Adol',
+      activeIngredient: 'Paracetamol',
+      units: [UnitInput(name: 'علبة', factor: 1, salePrice: 300)],
     ));
     await repo.create(const ProductInput(
       name: 'Amoxil',
@@ -142,6 +148,66 @@ void main() {
     expect(find.byKey(const Key('cart_row_0')), findsOneWidget);
     expect(totalText(tester), '800');
 
+    await tester.runAsync(db.close);
+  });
+
+  testWidgets('F2 shows alternatives of the typed product and adds one',
+      (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await prepare(tester, db);
+    // give Adol stock so it can be added
+    await tester.runAsync(() async {
+      final adol = (await ProductRepository(db).search('adol')).single;
+      final b = await db.into(db.batches).insertReturning(
+            BatchesCompanion.insert(
+              productId: adol.product.id,
+              batchNumber: 'A1',
+              expiryDate: DateTime.utc(2099, 1, 1),
+              costTotal: 1,
+              qtyReceivedBase: 5,
+            ),
+          );
+      await db.into(db.stockMovements).insert(StockMovementsCompanion.insert(
+            batchId: b.id,
+            productId: adol.product.id,
+            type: 'purchase',
+            quantityBase: 5,
+          ));
+    });
+
+    await enterKey(tester, 'pos_search_field', 'panadol');
+    await settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f2);
+    await settle(tester);
+    expect(find.text('بدائل «Panadol»'), findsOneWidget);
+    expect(find.text('Amoxil'), findsNothing);
+    await tester.tap(find.text('Adol'));
+    await settle(tester);
+
+    expect(find.text('بدائل «Panadol»'), findsNothing);
+    expect(find.byKey(const Key('cart_row_0')), findsOneWidget);
+    expect(totalText(tester), '300');
+
+    await tester.runAsync(db.close);
+  });
+
+  testWidgets('F2 with nothing selected explains what to do', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await prepare(tester, db);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f2);
+    await settle(tester);
+    expect(find.textContaining('اختر صنفاً'), findsOneWidget);
+    await tester.runAsync(db.close);
+  });
+
+  testWidgets('F2 on a product without alternatives says so', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await prepare(tester, db);
+    await enterKey(tester, 'pos_search_field', 'amoxil');
+    await settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f2);
+    await settle(tester);
+    expect(find.textContaining('لا توجد بدائل'), findsOneWidget);
     await tester.runAsync(db.close);
   });
 }

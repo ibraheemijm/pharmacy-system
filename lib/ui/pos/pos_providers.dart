@@ -17,3 +17,15 @@ final posSearchProvider =
     FutureProvider.autoDispose.family<List<ProductHit>, String>(
   (ref, query) => ref.watch(productRepositoryProvider).search(query),
 );
+
+/// What is currently typed in the POS search field, so F2 can find
+/// alternatives for the top match even when it cannot be added (no stock).
+class PosQueryNotifier extends Notifier<String> {
+  @override
+  String build() => '';
+
+  void set(String value) => state = value;
+}
+
+final posQueryProvider =
+    NotifierProvider<PosQueryNotifier, String>(PosQueryNotifier.new);

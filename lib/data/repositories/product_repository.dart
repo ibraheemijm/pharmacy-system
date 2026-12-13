@@ -467,6 +467,15 @@ class ProductRepository {
     ].take(limit).toList();
     if (ids.isEmpty) return const [];
 
+    return _hitsForIds(ids, exactSet, includeInactive, today);
+  }
+
+  Future<List<ProductHit>> _hitsForIds(
+    List<String> ids,
+    Set<String> exactSet,
+    bool includeInactive,
+    DateTime? today,
+  ) async {
     final products = {
       for (final p in await (_db.select(_db.products)
                 ..where((p) => p.id.isIn(ids) & p.deletedAt.isNull()))
@@ -522,5 +531,55 @@ GROUP BY s.product_id
       ));
     }
     return hits;
+  }
+
+  /// Other active products with the same active ingredient as [productId]
+  /// (compared after Arabic/Latin normalization). In-stock ones come first,
+  /// then the cheapest per base unit, then by name.
+  Future<List<ProductHit>> alternatives(
+    String productId, {
+    DateTime? today,
+    int limit = 30,
+  }) async {
+    final source = await (_db.select(_db.products)
+          ..where((p) => p.id.equals(productId) & p.deletedAt.isNull()))
+        .getSingleOrNull();
+    final key = normalizeSearch(source?.activeIngredient ?? '');
+    if (source == null || key.isEmpty) return const [];
+
+    final candidates = await (_db.select(_db.products)
+          ..where((p) =>
+              p.deletedAt.isNull() &
+              p.isActive.equals(true) &
+              p.id.equals(productId).not() &
+              p.activeIngredient.isNotNull()))
+        .get();
+    final ids = [
+      for (final c in candidates)
+        if (normalizeSearch(c.activeIngredient!) == key) c.id,
+    ];
+    if (ids.isEmpty) return const [];
+
+    final hits = await _hitsForIds(ids, const {}, false, today);
+    double price(ProductHit h) {
+      var best = double.infinity;
+      for (final u in h.units) {
+        final sp = u.salePrice;
+        if (sp == null) continue;
+        final perBase = sp / u.factorToBase;
+        if (perBase < best) best = perBase;
+      }
+      return best;
+    }
+
+    hits.sort((a, b) {
+      final stockA = a.sellableStockBase > 0 ? 0 : 1;
+      final stockB = b.sellableStockBase > 0 ? 0 : 1;
+      if (stockA != stockB) return stockA - stockB;
+      final byPrice = price(a).compareTo(price(b));
+      if (byPrice != 0) return byPrice;
+      return a.product.name.compareTo(b.product.name);
+    });
+    return hits.take(limit).toList();
   }
 }
