@@ -69,6 +69,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
                 const SizedBox(height: 24),
                 TextField(
+                  key: const Key('login_username'),
                   controller: _username,
                   autofocus: true,
                   decoration:
@@ -76,6 +77,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
                 const SizedBox(height: 12),
                 TextField(
+                  key: const Key('login_pin'),
                   controller: _pin,
                   obscureText: true,
                   keyboardType: TextInputType.number,
@@ -92,6 +94,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ],
                 const SizedBox(height: 20),
                 FilledButton(
+                  key: const Key('login_button'),
                   onPressed: _busy ? null : _submit,
                   child: const Text('دخول'),
                 ),

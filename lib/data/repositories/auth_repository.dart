@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../../domain/money.dart';
 import '../../domain/permissions.dart';
 import '../../domain/pin_hash.dart';
 import '../auth/session.dart';
@@ -76,6 +77,7 @@ class AuthRepository {
     required String roleName,
     String? createdByUserId,
   }) async {
+    pin = normalizeDigits(pin);
     if (!isValidPin(pin)) {
       throw ArgumentError.value(pin, 'pin', 'must be 4 to 8 digits');
     }
@@ -104,6 +106,7 @@ class AuthRepository {
   /// Returns a [Session] on success, `null` for a wrong username/PIN, and
   /// throws [LoginLockedException] after too many recent failures.
   Future<Session?> login(String username, String pin) async {
+    pin = normalizeDigits(pin);
     final name = _normalize(username);
     await _ensureNotLocked(name);
 

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/app_providers.dart';
+import '../../domain/money.dart';
 import '../../domain/permissions.dart';
 import '../../domain/pin_hash.dart';
 
@@ -37,11 +38,11 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       setState(() => _error = 'الاسم واسم المستخدم مطلوبان');
       return;
     }
-    if (!isValidPin(_pin.text)) {
+    if (!isValidPin(normalizeDigits(_pin.text))) {
       setState(() => _error = 'الرمز السري يجب أن يكون من 4 إلى 8 أرقام');
       return;
     }
-    if (_pin.text != _pin2.text) {
+    if (normalizeDigits(_pin.text) != normalizeDigits(_pin2.text)) {
       setState(() => _error = 'الرمزان غير متطابقين');
       return;
     }

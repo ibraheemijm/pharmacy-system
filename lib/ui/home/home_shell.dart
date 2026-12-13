@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/app_providers.dart';
+import '../shift/shift_panel.dart';
 
 /// Placeholder main screen; POS and the other modules plug in here (P4+).
 class HomeShell extends ConsumerWidget {
@@ -23,7 +24,7 @@ class HomeShell extends ConsumerWidget {
           ),
         ],
       ),
-      body: const Center(child: Text('نظام الصيدلية')),
+      body: const ShiftPanel(),
     );
   }
 }

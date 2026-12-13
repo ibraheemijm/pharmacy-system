@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'auth/session.dart';
 import 'db/app_database.dart';
 import 'repositories/auth_repository.dart';
+import 'repositories/expense_repository.dart';
+import 'repositories/shift_repository.dart';
 
 /// The single local database. Tests override it with an in-memory one.
 final databaseProvider = Provider<AppDatabase>((ref) {
@@ -13,6 +15,14 @@ final databaseProvider = Provider<AppDatabase>((ref) {
 
 final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => AuthRepository(ref.watch(databaseProvider)),
+);
+
+final shiftRepositoryProvider = Provider<ShiftRepository>(
+  (ref) => ShiftRepository(ref.watch(databaseProvider)),
+);
+
+final expenseRepositoryProvider = Provider<ExpenseRepository>(
+  (ref) => ExpenseRepository(ref.watch(databaseProvider)),
 );
 
 /// True on first run (no users yet): show the owner setup screen.
@@ -31,3 +41,19 @@ class SessionNotifier extends Notifier<Session?> {
 
 final sessionProvider =
     NotifierProvider<SessionNotifier, Session?>(SessionNotifier.new);
+
+/// The signed-in user's open shift (null when none). Invalidate after
+/// opening or closing a shift.
+final currentShiftProvider = FutureProvider<Shift?>((ref) async {
+  final session = ref.watch(sessionProvider);
+  if (session == null) return null;
+  return ref.watch(shiftRepositoryProvider).currentShift(session.user.id);
+});
+
+final shiftFiguresProvider = FutureProvider.family<ShiftFigures, String>(
+  (ref, shiftId) => ref.watch(shiftRepositoryProvider).figures(shiftId),
+);
+
+final shiftExpensesProvider = FutureProvider.family<List<Expense>, String>(
+  (ref, shiftId) => ref.watch(expenseRepositoryProvider).forShift(shiftId),
+);

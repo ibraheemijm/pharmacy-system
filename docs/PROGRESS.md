@@ -3,10 +3,8 @@
 > يُحدَّث بعد **كل** مهمة. لا تحذف مدخلات قديمة.
 
 ## NEXT — الخطوة التالية بدقة
-- المرحلتان P0 وP1 وP2 مكتملتان (58 اختباراً). ابدأ المرحلة P3 (الدخول والورديات). تحتاج طبقة مستودعات (Repositories) فوق Drift:
-  - **P3-01:** أضف `crypto: ^3.0.0` يدوياً إلى pubspec (لا يمكن تشغيل flutter pub add هنا؛ CI يحل القفل). ملف `lib/domain/pin_hash.dart` (دالة نقية: sha256 مع salt عشوائي و10000 تكرار + مقارنة ثابتة الزمن) مع اختبارات، ثم `lib/data/repositories/auth_repository.dart` (إنشاء مستخدم، تحقق PIN، صلاحيات الدور)، ثم شاشة الدخول مع Riverpod (`lib/ui/auth/`). أنشئ دور `owner` ومستخدماً افتراضياً عند أول تشغيل (seed) في migration/onCreate.
-  - ثم P3-02 فتح الوردية (منع البيع بدونها: دالة في ShiftRepository تُرجع الوردية المفتوحة)، P3-03 إغلاق الوردية باستخدام `reconcileShift`، P3-04 المصروفات.
-- القواعد من D-018: تقريب التكلفة داخل معاملة البيع؛ المبالغ integer.
+- قيد التنفيذ: **P3-02..P3-04** (ShiftRepository، ExpenseRepository، لوحة الوردية في `lib/ui/shift/`). إن وجدت التزاماً `WIP:` فأكمله. تحقق من نتيجة CI لآخر commit قبل أي شيء.
+- بعدها P4 (شاشة البيع): P4-01 هيكل الشاشة + **طبقة اختصارات مركزية** (F1..F12, Esc، ومنها F9 لإغلاق الوردية المؤجل من P3-03).
 - أخطاء/عوائق معلّقة: لا شيء.
 
 ---
@@ -22,6 +20,13 @@
 ```
 
 ---
+
+### 2026-12-12 — P3-01
+- ما تم: تشفير PIN (PBKDF2)، كتالوج الصلاحيات والأدوار الافتراضية (owner/pharmacist/cashier)، AuthRepository (seed، إنشاء مستخدم، دخول، قفل بعد 5 محاولات، سجل مراقبة)، شاشتا الإعداد الأول والدخول، AuthGate، Riverpod.
+- الملفات: lib/domain/{pin_hash,permissions}.dart, lib/data/{app_providers,auth/session,repositories/auth_repository}.dart, lib/ui/{auth,home}/*, test/{domain/pin_hash,data/auth_repository,ui/auth_flow}_test.dart
+- الاختبارات: CI نجح — 77 اختباراً (مع متجهات RFC لـ PBKDF2).
+- قرارات/ملاحظات: D-019. أُضيفت crypto يدوياً إلى pubspec. اختبارات الواجهة تحتاج `settle()` (تبادل runAsync مع pump).
+- Commit: 566ca54
 
 ### 2026-12-12 — P2-01..P2-06 (اكتمال المرحلة P2)
 - ما تم: lib/domain/{units,fefo,invoice_math,shift_math,profit_math,expiry_radar}.dart دوال نقية: تحويل الوحدات وتنسيق الرصيد، توزيع FEFO، حساب الفاتورة والخصومات والآجل، مطابقة الوردية، تكلفة الصرف والربح الحقيقي، رادار الصلاحية والنواقص.
