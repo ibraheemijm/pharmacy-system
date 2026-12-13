@@ -261,6 +261,11 @@ class _CartList extends ConsumerWidget {
                       ],
                     ),
                   ),
+                  Flexible(
+                    flex: 0,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(children: [
                   TextButton(
                     key: Key('cart_unit_$i'),
                     onPressed: () {
@@ -298,6 +303,9 @@ class _CartList extends ConsumerWidget {
                     key: Key('cart_remove_$i'),
                     icon: const Text('✕'),
                     onPressed: () => notifier.remove(i),
+                  ),
+                      ]),
+                    ),
                   ),
                 ],
               ),

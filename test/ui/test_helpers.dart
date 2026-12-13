@@ -18,6 +18,10 @@ Future<void> settle(WidgetTester tester) async {
 }
 
 Future<void> pumpApp(WidgetTester tester, AppDatabase db) async {
+  // A desktop-sized window, like the real app (the default 800x600 is a phone).
+  tester.view.physicalSize = const Size(1366, 800);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [databaseProvider.overrideWithValue(db)],
