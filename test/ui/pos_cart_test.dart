@@ -157,7 +157,8 @@ void main() {
     await prepare(tester, db);
     // give Adol stock so it can be added
     await tester.runAsync(() async {
-      final adol = (await ProductRepository(db).search('adol')).single;
+      final adol = (await ProductRepository(db).search('adol'))
+          .firstWhere((h) => h.product.name == 'Adol');
       final b = await db.into(db.batches).insertReturning(
             BatchesCompanion.insert(
               productId: adol.product.id,
