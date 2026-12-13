@@ -1,0 +1,23 @@
+# Manual run (workflow_dispatch): proves the DB layer works on real Windows and
+# produces a downloadable build. Kept manual to save Windows runner minutes.
+name: Windows build
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: dart run build_runner build --delete-conflicting-outputs
+      - name: Database tests on Windows
+        run: flutter test test/data test/domain
+      - run: flutter build windows --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pharmacy-system-windows
+          path: build/windows/x64/runner/Release
