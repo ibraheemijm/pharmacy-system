@@ -231,61 +231,76 @@ class _CartList extends ConsumerWidget {
         separatorBuilder: (_, __) => const Divider(height: 1),
         itemBuilder: (context, i) {
           final l = cart.lines[i];
-          return ListTile(
+          final theme = Theme.of(context);
+          return InkWell(
             key: Key('cart_row_$i'),
-            selected: i == cart.selected,
             onTap: () => notifier.select(i),
-            title: Text(l.hit.product.name),
-            subtitle: Text(
-              l.hasPrice
-                  ? '${formatAmount(l.unitPrice)} للـ${l.unit.name}'
-                  : 'لا يوجد سعر لهذه الوحدة',
-              style: l.hasPrice
-                  ? null
-                  : TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextButton(
-                  key: Key('cart_unit_$i'),
-                  onPressed: () {
-                    final r = notifier.cycleUnit(i);
-                    if (r == CartResult.stockLimit) {
-                      showSnack(context, 'الكمية محدودة بالمخزون المتاح');
-                    }
-                  },
-                  child: Text(l.unit.name),
-                ),
-                IconButton(
-                  key: Key('cart_dec_$i'),
-                  icon: const Text('−'),
-                  onPressed: () => notifier.decrement(i),
-                ),
-                Text('${l.quantity}', key: Key('cart_qty_$i')),
-                IconButton(
-                  key: Key('cart_inc_$i'),
-                  icon: const Text('+'),
-                  onPressed: () {
-                    if (notifier.increment(i) == CartResult.stockLimit) {
-                      showSnack(context, 'لا يوجد مخزون كافٍ');
-                    }
-                  },
-                ),
-                SizedBox(
-                  width: 90,
-                  child: Text(
-                    formatAmount(l.lineTotal),
-                    key: Key('cart_total_$i'),
-                    textAlign: TextAlign.end,
+            child: Container(
+              color: i == cart.selected
+                  ? theme.colorScheme.primary.withValues(alpha: 0.08)
+                  : null,
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(l.hit.product.name,
+                            style: theme.textTheme.titleSmall),
+                        Text(
+                          l.hasPrice
+                              ? '${formatAmount(l.unitPrice)} للـ${l.unit.name}'
+                              : 'لا يوجد سعر لهذه الوحدة',
+                          style: l.hasPrice
+                              ? theme.textTheme.bodySmall
+                              : theme.textTheme.bodySmall
+                                  ?.copyWith(color: theme.colorScheme.error),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                IconButton(
-                  key: Key('cart_remove_$i'),
-                  icon: const Text('✕'),
-                  onPressed: () => notifier.remove(i),
-                ),
-              ],
+                  TextButton(
+                    key: Key('cart_unit_$i'),
+                    onPressed: () {
+                      final r = notifier.cycleUnit(i);
+                      if (r == CartResult.stockLimit) {
+                        showSnack(context, 'الكمية محدودة بالمخزون المتاح');
+                      }
+                    },
+                    child: Text(l.unit.name),
+                  ),
+                  IconButton(
+                    key: Key('cart_dec_$i'),
+                    icon: const Text('−'),
+                    onPressed: () => notifier.decrement(i),
+                  ),
+                  Text('${l.quantity}', key: Key('cart_qty_$i')),
+                  IconButton(
+                    key: Key('cart_inc_$i'),
+                    icon: const Text('+'),
+                    onPressed: () {
+                      if (notifier.increment(i) == CartResult.stockLimit) {
+                        showSnack(context, 'لا يوجد مخزون كافٍ');
+                      }
+                    },
+                  ),
+                  SizedBox(
+                    width: 90,
+                    child: Text(
+                      formatAmount(l.lineTotal),
+                      key: Key('cart_total_$i'),
+                      textAlign: TextAlign.end,
+                    ),
+                  ),
+                  IconButton(
+                    key: Key('cart_remove_$i'),
+                    icon: const Text('✕'),
+                    onPressed: () => notifier.remove(i),
+                  ),
+                ],
+              ),
             ),
           );
         },
