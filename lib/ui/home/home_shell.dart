@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/app_providers.dart';
 import '../../domain/permissions.dart';
+import '../pos/pos_actions.dart';
 import '../pos/pos_providers.dart';
 import '../pos/pos_screen.dart';
 import '../products/products_screen.dart';
@@ -38,6 +39,23 @@ class HomeShell extends ConsumerWidget {
           CloseShiftIntent: CallbackAction<CloseShiftIntent>(
             onInvoke: (_) {
               closeCurrentShiftFlow(context, ref);
+              return null;
+            },
+          ),
+          // F1 / F3 only act while the POS search field is on screen.
+          CatalogIntent: CallbackAction<CatalogIntent>(
+            onInvoke: (_) {
+              if (ref.read(posSearchFocusNodeProvider).context != null) {
+                openCatalogFlow(context, ref);
+              }
+              return null;
+            },
+          ),
+          ToggleUnitIntent: CallbackAction<ToggleUnitIntent>(
+            onInvoke: (_) {
+              if (ref.read(posSearchFocusNodeProvider).context != null) {
+                toggleSelectedUnit(context, ref);
+              }
               return null;
             },
           ),

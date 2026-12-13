@@ -1,12 +1,16 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/app_providers.dart';
 import '../../data/repositories/product_repository.dart';
+import '../../domain/money.dart';
 import '../home/home_tab.dart';
 import '../shift/shift_actions.dart' show showSnack;
 import '../shift/shift_dialogs.dart';
 import '../shortcuts/app_shortcuts.dart';
+import 'cart.dart';
+import 'pos_actions.dart';
 import 'pos_providers.dart';
 import 'product_hit_tile.dart';
 
@@ -91,7 +95,7 @@ class _PosBodyState extends ConsumerState<_PosBody> {
   }
 
   void _pick(ProductHit hit) {
-    ref.read(posPickProvider.notifier).pick(hit);
+    addHitToCart(context, ref, hit);
     _search.clear();
     setState(() => _query = '');
     ref.read(posSearchFocusNodeProvider).requestFocus();
@@ -113,7 +117,7 @@ class _PosBodyState extends ConsumerState<_PosBody> {
   @override
   Widget build(BuildContext context) {
     final focusNode = ref.watch(posSearchFocusNodeProvider);
-    final picked = ref.watch(posPickProvider);
+    final cart = ref.watch(cartProvider);
     final q = _query.trim();
     final results = q.isEmpty ? null : ref.watch(posSearchProvider(q));
     return Padding(
@@ -121,16 +125,30 @@ class _PosBodyState extends ConsumerState<_PosBody> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
-            key: const Key('pos_search_field'),
-            controller: _search,
-            focusNode: focusNode,
-            autofocus: true,
-            decoration: const InputDecoration(
-              hintText: 'ابحث بالباركود أو الاسم أو المادة الفعالة (F1)',
+          Focus(
+            // Tab inside the search field switches the unit of the selected
+            // cart line instead of moving focus away (barcode-scanner flow).
+            canRequestFocus: false,
+            onKeyEvent: (node, event) {
+              if (event is KeyDownEvent &&
+                  event.logicalKey == LogicalKeyboardKey.tab &&
+                  !ref.read(cartProvider).isEmpty) {
+                toggleSelectedUnit(context, ref);
+                return KeyEventResult.handled;
+              }
+              return KeyEventResult.ignored;
+            },
+            child: TextField(
+              key: const Key('pos_search_field'),
+              controller: _search,
+              focusNode: focusNode,
+              autofocus: true,
+              decoration: const InputDecoration(
+                hintText: 'ابحث بالباركود أو الاسم أو المادة الفعالة (F1)',
+              ),
+              onChanged: (v) => setState(() => _query = v),
+              onSubmitted: (_) => _submit(),
             ),
-            onChanged: (v) => setState(() => _query = v),
-            onSubmitted: (_) => _submit(),
           ),
           if (results != null)
             results.when(
@@ -159,17 +177,7 @@ class _PosBodyState extends ConsumerState<_PosBody> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: Card(
-                    child: Center(
-                      child: Text(
-                        picked == null
-                            ? 'السلة فارغة'
-                            : 'المحدد: ${picked.product.name}',
-                      ),
-                    ),
-                  ),
-                ),
+                Expanded(child: _CartList(cart: cart)),
                 const SizedBox(width: 12),
                 SizedBox(
                   width: 280,
@@ -179,7 +187,7 @@ class _PosBodyState extends ConsumerState<_PosBody> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const MoneyRow('الإجمالي', 0),
+                          MoneyRow('الإجمالي', cart.total, key: const Key('pos_total')),
                           const Spacer(),
                           FilledButton(
                             key: const Key('pos_pay_button'),
@@ -201,6 +209,86 @@ class _PosBodyState extends ConsumerState<_PosBody> {
             textAlign: TextAlign.center,
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _CartList extends ConsumerWidget {
+  const _CartList({required this.cart});
+
+  final CartState cart;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (cart.isEmpty) {
+      return const Card(child: Center(child: Text('السلة فارغة')));
+    }
+    final notifier = ref.read(cartProvider.notifier);
+    return Card(
+      child: ListView.separated(
+        itemCount: cart.lines.length,
+        separatorBuilder: (_, __) => const Divider(height: 1),
+        itemBuilder: (context, i) {
+          final l = cart.lines[i];
+          return ListTile(
+            key: Key('cart_row_$i'),
+            selected: i == cart.selected,
+            onTap: () => notifier.select(i),
+            title: Text(l.hit.product.name),
+            subtitle: Text(
+              l.hasPrice
+                  ? '${formatAmount(l.unitPrice)} للـ${l.unit.name}'
+                  : 'لا يوجد سعر لهذه الوحدة',
+              style: l.hasPrice
+                  ? null
+                  : TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton(
+                  key: Key('cart_unit_$i'),
+                  onPressed: () {
+                    final r = notifier.cycleUnit(i);
+                    if (r == CartResult.stockLimit) {
+                      showSnack(context, 'الكمية محدودة بالمخزون المتاح');
+                    }
+                  },
+                  child: Text(l.unit.name),
+                ),
+                IconButton(
+                  key: Key('cart_dec_$i'),
+                  icon: const Text('−'),
+                  onPressed: () => notifier.decrement(i),
+                ),
+                Text('${l.quantity}', key: Key('cart_qty_$i')),
+                IconButton(
+                  key: Key('cart_inc_$i'),
+                  icon: const Text('+'),
+                  onPressed: () {
+                    if (notifier.increment(i) == CartResult.stockLimit) {
+                      showSnack(context, 'لا يوجد مخزون كافٍ');
+                    }
+                  },
+                ),
+                SizedBox(
+                  width: 90,
+                  child: Text(
+                    formatAmount(l.lineTotal),
+                    key: Key('cart_total_$i'),
+                    textAlign: TextAlign.end,
+                  ),
+                ),
+                IconButton(
+                  key: Key('cart_remove_$i'),
+                  icon: const Text('✕'),
+                  onPressed: () => notifier.remove(i),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

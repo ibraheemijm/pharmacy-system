@@ -17,15 +17,3 @@ final posSearchProvider =
     FutureProvider.autoDispose.family<List<ProductHit>, String>(
   (ref, query) => ref.watch(productRepositoryProvider).search(query),
 );
-
-/// The product the cashier last picked (result tap, or Enter on a barcode).
-/// P4-03 turns picks into cart lines; until then it is only displayed.
-class PosPickNotifier extends Notifier<ProductHit?> {
-  @override
-  ProductHit? build() => null;
-
-  void pick(ProductHit? hit) => state = hit;
-}
-
-final posPickProvider =
-    NotifierProvider<PosPickNotifier, ProductHit?>(PosPickNotifier.new);

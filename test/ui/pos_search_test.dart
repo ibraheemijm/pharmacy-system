@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pharmacy_system/data/db/app_database.dart';
 import 'package:pharmacy_system/data/repositories/product_repository.dart';
 
+import 'package:pharmacy_system/ui/pos/product_hit_tile.dart';
+
 import 'test_helpers.dart';
 
 Future<void> prepare(WidgetTester tester, AppDatabase db) async {
@@ -89,11 +91,12 @@ void main() {
     await tester.tap(find.text('Panadol'));
     await settle(tester);
 
-    expect(find.text('المحدد: Panadol'), findsOneWidget);
+    expect(find.byKey(const Key('cart_row_0')), findsOneWidget);
+    expect(find.text('السلة فارغة'), findsNothing);
     final field =
         tester.widget<TextField>(find.byKey(const Key('pos_search_field')));
     expect(field.controller!.text, isEmpty);
-    expect(find.text('Panadol'), findsNothing); // results closed
+    expect(find.byType(ProductHitTile), findsNothing); // results closed
 
     await tester.runAsync(db.close);
   });
@@ -107,7 +110,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await settle(tester);
 
-    expect(find.text('المحدد: Panadol'), findsOneWidget);
+    expect(find.byKey(const Key('cart_row_0')), findsOneWidget);
 
     await tester.runAsync(db.close);
   });
