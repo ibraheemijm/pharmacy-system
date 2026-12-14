@@ -210,8 +210,8 @@ void main() {
       complete([sell(0, 1)], plan([(700, 1)], cash: 700)),
       throwsA(isA<PriceChangedException>()),
     );
-    await expectLater(
-      sales.complete(
+    expect(
+      () => sales.complete(
         shiftId: shift.id,
         userId: user.id,
         lines: [sell(0, 1)],
