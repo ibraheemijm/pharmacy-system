@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../../domain/fefo.dart';
+import '../../domain/money.dart';
 import '../../domain/payment_plan.dart';
 import '../../domain/profit_math.dart';
 import '../db/app_database.dart';
+import '../db/tables/sales_tables.dart' show paymentMethods;
 import '../db/tables/base_columns.dart' show newUuid;
 import 'audit.dart';
 import 'shift_repository.dart';
@@ -46,6 +48,46 @@ class HeldInvoice {
   final DateTime heldAt;
   final int estimatedTotal;
   final List<HeldLine> lines;
+}
+
+/// A line the cashier wants to take back, counted in base units.
+class ReturnLineInput {
+  const ReturnLineInput(this.invoiceItemId, this.quantityBase);
+
+  final String invoiceItemId;
+  final int quantityBase;
+}
+
+/// An invoice item with how much of it has already been returned.
+class ReturnableItem {
+  const ReturnableItem({
+    required this.item,
+    required this.productName,
+    required this.returnedBase,
+  });
+
+  final InvoiceItem item;
+  final String productName;
+  final int returnedBase;
+
+  int get remainingBase => item.quantityBase - returnedBase;
+}
+
+class InvoiceDetails {
+  const InvoiceDetails(this.invoice, this.items);
+
+  final Invoice invoice;
+  final List<ReturnableItem> items;
+}
+
+/// The return asks for more than was sold, or for nothing.
+class InvalidReturnException implements Exception {
+  const InvalidReturnException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'InvalidReturnException($message)';
 }
 
 /// Not enough sellable stock at the moment of saving (it changed since the
@@ -406,6 +448,217 @@ WHERE b.product_id = ? AND b.deleted_at IS NULL AND s.qty > 0
         }),
       );
       return invoice;
+    });
+  }
+
+  /// Finds a completed invoice by its number. `INV-000012`, `inv-12` and
+  /// plain `12` all work.
+  Future<InvoiceDetails?> findInvoice(String query) async {
+    final digits = query.replaceAll(RegExp(r'[^0-9٠-٩۰-۹]'), '');
+    final normalized = normalizeDigits(digits);
+    if (normalized.isEmpty) return null;
+    final number = 'INV-${int.parse(normalized).toString().padLeft(6, '0')}';
+    final invoice = await (_db.select(_db.invoices)
+          ..where((i) =>
+              i.invoiceNumber.equals(number) &
+              i.status.equals('completed') &
+              i.deletedAt.isNull()))
+        .getSingleOrNull();
+    if (invoice == null) return null;
+    final items = await (_db.select(_db.invoiceItems)
+          ..where((i) => i.invoiceId.equals(invoice.id)))
+        .get();
+    final out = <ReturnableItem>[];
+    for (final it in items) {
+      final name = await (_db.select(_db.products)
+            ..where((p) => p.id.equals(it.productId)))
+          .map((p) => p.name)
+          .getSingle();
+      out.add(ReturnableItem(
+        item: it,
+        productName: name,
+        returnedBase: (await _returned(it.id)).qty,
+      ));
+    }
+    return InvoiceDetails(invoice, out);
+  }
+
+  Future<({int qty, int refund, int cost})> _returned(String itemId) async {
+    final r = await _db.customSelect(
+      'SELECT COALESCE(SUM(quantity_base), 0) AS q, '
+      'COALESCE(SUM(refund_amount), 0) AS m, COALESCE(SUM(cost_amount), 0) AS c '
+      'FROM sales_return_items WHERE invoice_item_id = ?',
+      variables: [Variable.withString(itemId)],
+      readsFrom: {_db.salesReturnItems},
+    ).getSingle();
+    return (qty: r.read<int>('q'), refund: r.read<int>('m'), cost: r.read<int>('c'));
+  }
+
+  /// Takes goods back in ONE transaction: stock returns to the ORIGINAL
+  /// batch at its original cost (D-016), and the refund first reduces what
+  /// the customer still owes on that invoice, the rest is paid out as a
+  /// negative payment in the open shift (D-030).
+  Future<SalesReturn> returnItems({
+    required String invoiceId,
+    required String shiftId,
+    required String userId,
+    required List<ReturnLineInput> lines,
+    String? reason,
+    String refundMethod = 'cash',
+  }) {
+    final wanted = lines.where((l) => l.quantityBase > 0).toList();
+    if (wanted.isEmpty) {
+      throw const InvalidReturnException('لم تُحدَّد كمية للإرجاع');
+    }
+    if (!paymentMethods.contains(refundMethod)) {
+      throw ArgumentError.value(refundMethod, 'refundMethod');
+    }
+    return _db.transaction(() async {
+      final shift = await (_db.select(_db.shifts)
+            ..where((x) => x.id.equals(shiftId)))
+          .getSingleOrNull();
+      if (shift == null || shift.status != 'open') {
+        throw ShiftNotOpenException(shiftId);
+      }
+      final invoice = await (_db.select(_db.invoices)
+            ..where((i) =>
+                i.id.equals(invoiceId) &
+                i.status.equals('completed') &
+                i.deletedAt.isNull()))
+          .getSingleOrNull();
+      if (invoice == null) {
+        throw const InvalidReturnException('الفاتورة غير موجودة');
+      }
+      final now = _clock().toUtc();
+
+      // phase 1: validate every line and work out refund and cost
+      final plan = <({InvoiceItem item, int qty, int refund, int cost})>[];
+      var totalRefund = 0;
+      final seen = <String>{};
+      for (final l in wanted) {
+        if (!seen.add(l.invoiceItemId)) {
+          throw const InvalidReturnException('سطر مكرر في المرتجع');
+        }
+        final item = await (_db.select(_db.invoiceItems)
+              ..where((i) =>
+                  i.id.equals(l.invoiceItemId) & i.invoiceId.equals(invoice.id)))
+            .getSingleOrNull();
+        if (item == null) {
+          throw const InvalidReturnException('الصنف ليس من هذه الفاتورة');
+        }
+        final done = await _returned(item.id);
+        final remaining = item.quantityBase - done.qty;
+        if (l.quantityBase > remaining) {
+          throw InvalidReturnException(
+              'الكمية المرتجعة أكبر من المتبقي ($remaining)');
+        }
+        final last = l.quantityBase == remaining;
+        // the last piece takes whatever is left, so rounding never leaks
+        final refund = last
+            ? item.lineTotal - done.refund
+            : (item.lineTotal * l.quantityBase * 2 + item.quantityBase) ~/
+                (2 * item.quantityBase);
+        final cost = last
+            ? item.costAmount - done.cost
+            : (item.costAmount * l.quantityBase * 2 + item.quantityBase) ~/
+                (2 * item.quantityBase);
+        totalRefund += refund;
+        plan.add((item: item, qty: l.quantityBase, refund: refund, cost: cost));
+      }
+
+      // phase 2: write (the return document is append-only, so its total
+      // must be known before it is inserted)
+      final ret = await _db.into(_db.salesReturns).insertReturning(
+            SalesReturnsCompanion.insert(
+              invoiceId: invoice.id,
+              shiftId: Value(shiftId),
+              reason: Value((reason == null || reason.trim().isEmpty)
+                  ? null
+                  : reason.trim()),
+              totalRefund: Value(totalRefund),
+              createdBy: Value(userId),
+            ),
+          );
+      for (final p in plan) {
+        await _db.into(_db.salesReturnItems).insert(
+              SalesReturnItemsCompanion.insert(
+                returnId: ret.id,
+                invoiceItemId: p.item.id,
+                batchId: p.item.batchId,
+                productId: p.item.productId,
+                quantityBase: p.qty,
+                refundAmount: p.refund,
+                costAmount: Value(p.cost),
+              ),
+            );
+        await _db.into(_db.stockMovements).insert(
+              StockMovementsCompanion.insert(
+                batchId: p.item.batchId,
+                productId: p.item.productId,
+                type: 'return',
+                quantityBase: p.qty,
+                costAmount: Value(p.cost),
+                refType: const Value('sales_return'),
+                refId: Value(ret.id),
+                createdBy: Value(userId),
+              ),
+            );
+      }
+
+      // credit invoice: the refund first cancels debt still open on it
+      var cashOut = totalRefund;
+      if (invoice.customerId != null && invoice.dueAmount > 0) {
+        final reduced = await _db.customSelect(
+          'SELECT COALESCE(-SUM(amount), 0) AS r FROM customer_ledger '
+          "WHERE ref_type = 'invoice' AND ref_id = ? AND type = 'return'",
+          variables: [Variable.withString(invoice.id)],
+          readsFrom: {_db.customerLedger},
+        ).getSingle();
+        final outstanding = invoice.dueAmount - reduced.read<int>('r');
+        final fromDebt = outstanding <= 0
+            ? 0
+            : (totalRefund < outstanding ? totalRefund : outstanding);
+        if (fromDebt > 0) {
+          await _db.into(_db.customerLedger).insert(
+                CustomerLedgerCompanion.insert(
+                  customerId: invoice.customerId!,
+                  type: 'return',
+                  amount: -fromDebt,
+                  refType: const Value('invoice'),
+                  refId: Value(invoice.id),
+                ),
+              );
+          cashOut -= fromDebt;
+        }
+      }
+      if (cashOut > 0) {
+        await _db.into(_db.payments).insert(PaymentsCompanion.insert(
+              method: refundMethod,
+              amount: -cashOut,
+              invoiceId: Value(invoice.id),
+              customerId: Value(invoice.customerId),
+              shiftId: Value(shiftId),
+              note: const Value('مرتجع'),
+              createdBy: Value(userId),
+            ));
+      }
+
+      await writeAudit(
+        _db,
+        action: 'invoice.return',
+        at: now,
+        userId: userId,
+        entityType: 'invoice',
+        entityId: invoice.id,
+        detailsJson: jsonEncode({
+          'number': invoice.invoiceNumber,
+          'refund': totalRefund,
+          'paidOut': cashOut,
+          'lines': wanted.length,
+        }),
+      );
+      return (_db.select(_db.salesReturns)..where((r) => r.id.equals(ret.id)))
+          .getSingle();
     });
   }
 }
