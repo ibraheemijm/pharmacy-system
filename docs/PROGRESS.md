@@ -3,9 +3,9 @@
 > يُحدَّث بعد **كل** مهمة. لا تحذف مدخلات قديمة.
 
 ## NEXT — الخطوة التالية بدقة
-- **P4-07** حفظ البيع: استبدل `finishSale` في `lib/ui/pos/pos_actions.dart` (حالياً يعرض رسالة فقط) باستدعاء `SaleRepository.complete(shiftId, userId, cartLines, PaymentPlan)` في **معاملة واحدة** (D-008): (1) تحقق مجدداً من المخزون وارفض إن تغيّر؛ (2) FEFO بـ `allocateFefo` على تشغيلات الصنف غير المنتهية (حتى يوم الانتهاء شاملاً) بالأساسي؛ (3) `invoices` completed برقم تسلسلي (مثلاً `INV-000001` من عدّاد داخل المعاملة)، `issuedAt`، المجاميع، `paidTotal`=cash+bank، `dueAmount`، `customerId`؛ (4) `invoice_items` سطر لكل تشغيلة مستخدمة (لقطة unitName/unitFactor/unitPrice، `quantityBase`، `costAmount` بـ `costOfIssue` D-016، وتوزيع خصم الفاتورة نسبياً على الأسطر بحيث يتطابق مجموع `lineTotal` مع الإجمالي)؛ (5) حركات `sale` سالبة (`costAmount` سالب)؛ (6) `payments` موجبة: cash (بقيمة الباقي في الدرج) وbank بـ shiftId؛ (7) قيد `customer_ledger` من نوع invoice بقيمة الآجل؛ (8) audit `invoice.complete`. ثم تفريغ السلة، رسالة نجاح بالرقم، وتحديث `posSearchProvider/productsListProvider`. اختبارات: FEFO عبر تشغيلتين، الخصم، الآجل، فشل = تراجع كامل، تأثير على `shiftFigures` (النقد المتوقع). بعدها شغّل «Windows build» ليجرّب المستخدم البيع.
-- ثم P4-08 مرتجعات، P4-09 طباعة.
-- أخطاء/عوائق معلّقة: لا شيء.
+- **P4-08** المرتجعات: `SaleRepository.returnItems(invoiceNumber/itemId, quantities, reason)` في معاملة واحدة: يعيد الكمية إلى **التشغيلة الأصلية** (حركة `return` موجبة بتكلفة الصنف الأصلية D-016 نسبةً من `invoice_items.costAmount`)، `sales_returns` + `sales_return_items` (append-only)، دفعة نقدية **سالبة** في الوردية الحالية بقيمة الاسترداد (أو قيد دفتر عميل سالب إن كان الأصل آجلاً)، audit. حدود: لا يتجاوز المرتجع الكمية المباعة ناقص ما أُرجع سابقاً؛ الاسترداد = `lineTotal` نسبةً (بعد الخصم). صلاحية `Perm` للمرتجع (راجع permissions.dart). واجهة: تبويب أو حوار «مرتجع» بالبحث برقم الفاتورة. 
+- ثم P4-09 طباعة حرارية. بعد ذلك P5-03… (راجع PLAN).
+- أخطاء/عوائق معلّقة: لا شيء. **أعد بناء «Windows build»** ليجرّب المستخدم البيع الكامل (P4-07 جاهز).
 
 ---
 
@@ -20,6 +20,13 @@
 ```
 
 ---
+
+### 2026-12-14 — P4-07
+- ما تم: `SaleRepository.complete` (FEFO متعدد التشغيلات، فاتورة مرقّمة INV-xxxxxx، أسطر لكل تشغيلة بلقطة الوحدة والتكلفة، حركات `sale` سالبة، مدفوعات نقد/بنك، آجل في دفتر العميل، audit، تراجع كامل عند أي خطأ)، `finishSale` في الواجهة (تفريغ السلة، تحديث المخزون والوردية، رسائل عربية لتغيّر السعر/المخزون/إغلاق الوردية).
+- الملفات: lib/data/repositories/sale_repository.dart, lib/ui/pos/pos_actions.dart, test/data/sale_complete_test.dart, test/ui/pos_cart_test.dart
+- الاختبارات: CI نجح — 206 اختبارات، analyze بلا ملاحظات (ثلاث محاولات: فهرس الوحدات مقلوب في الاختبار، ثم استثناء متزامن).
+- قرارات/ملاحظات: D-029 (والترقيم يحتاج قراراً عند المزامنة P7).
+- Commit: 703f5fa
 
 ### 2026-12-14 — P4-06
 - ما تم: `payment_plan.dart` (`checkPayment`)، `CustomerRepository` (create/search/byId مع الرصيد)، حوار **F8** (خصم بمبلغ/نسبة لمن يملك الصلاحية، نقد/بنك، اختيار عميل أو إنشاؤه، ملخص حي وأخطاء عربية)، **F12** كاش سريع، زر «دفع» في شاشة البيع. الحفظ الفعلي مؤجل إلى P4-07 (`finishSale` مؤقت).
