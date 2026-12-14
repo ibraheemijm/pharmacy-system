@@ -106,6 +106,25 @@ class CartNotifier extends Notifier<CartState> {
     return CartResult.ok;
   }
 
+  /// Puts a line with a given unit and quantity into the cart (used when
+  /// resuming a held invoice). The quantity is reduced to the current stock;
+  /// [CartResult.outOfStock] means nothing could be added.
+  CartResult loadLine(ProductHit hit, int unitIndex, int quantity) {
+    if (unitIndex < 0 || unitIndex >= hit.units.length || quantity <= 0) {
+      return CartResult.outOfStock;
+    }
+    final room = hit.sellableStockBase - _usedBase(hit.product.id);
+    final max = room ~/ hit.units[unitIndex].factorToBase;
+    if (max <= 0) return CartResult.outOfStock;
+    final q = quantity > max ? max : quantity;
+    final lines = [
+      ...state.lines,
+      CartLine(hit: hit, unitIndex: unitIndex, quantity: q),
+    ];
+    _set(lines, lines.length - 1);
+    return q < quantity ? CartResult.stockLimit : CartResult.ok;
+  }
+
   CartResult setQuantity(int index, int quantity) {
     final line = state.lines[index];
     if (quantity <= 0) {

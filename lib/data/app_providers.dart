@@ -5,6 +5,7 @@ import 'db/app_database.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/expense_repository.dart';
 import 'repositories/product_repository.dart';
+import 'repositories/sale_repository.dart';
 import 'repositories/purchase_repository.dart';
 import 'repositories/shift_repository.dart';
 
@@ -66,4 +67,8 @@ final shiftFiguresProvider = FutureProvider.family<ShiftFigures, String>(
 
 final shiftExpensesProvider = FutureProvider.family<List<Expense>, String>(
   (ref, shiftId) => ref.watch(expenseRepositoryProvider).forShift(shiftId),
+);
+
+final saleRepositoryProvider = Provider<SaleRepository>(
+  (ref) => SaleRepository(ref.watch(databaseProvider)),
 );

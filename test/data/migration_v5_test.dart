@@ -34,6 +34,6 @@ CREATE TABLE products (
     final rows = await db.select(db.products).get();
     expect(rows.single.name, 'أموكسيسيلين');
     expect(rows.single.searchKey, 'اموكسيسيلين amoxil amoxicillin');
-    expect(db.schemaVersion, 5);
+    expect(db.schemaVersion, greaterThanOrEqualTo(5));
   });
 }

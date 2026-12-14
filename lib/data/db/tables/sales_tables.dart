@@ -47,6 +47,11 @@ class Invoices extends Table with BaseColumns {
   DateTimeColumn get issuedAt => dateTime().nullable()();
   TextColumn get notes => text().nullable()();
   TextColumn get createdBy => text().nullable().references(Users, #id)();
+
+  /// JSON of the cart lines of a HELD invoice (product, unit, quantity).
+  /// Held invoices have no batches yet (FEFO runs when the sale completes),
+  /// so they cannot use `invoice_items` (D-027). Null for other statuses.
+  TextColumn get heldPayload => text().nullable()();
 }
 
 @DataClassName('InvoiceItem')

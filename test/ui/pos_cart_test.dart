@@ -211,4 +211,47 @@ void main() {
     expect(find.textContaining('لا توجد بدائل'), findsOneWidget);
     await tester.runAsync(db.close);
   });
+
+  testWidgets('F4 holds the cart, then resumes it from the list',
+      (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await prepare(tester, db);
+    await addPanadol(tester);
+    await tapKey(tester, 'cart_unit_0'); // strip
+    expect(totalText(tester), '90');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.f4);
+    await settle(tester);
+    expect(find.text('السلة فارغة'), findsOneWidget);
+    expect(find.text('عُلّقت الفاتورة'), findsOneWidget);
+    expect(totalText(tester), '0');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.f4); // empty cart: list
+    await settle(tester);
+    expect(find.text('الفواتير المعلّقة'), findsOneWidget);
+    await tapKey(tester, 'held_row_0');
+
+    expect(find.byKey(const Key('cart_row_0')), findsOneWidget);
+    expect(find.text('شريط'), findsOneWidget); // same unit as when held
+    expect(totalText(tester), '90');
+
+    // nothing left on hold
+    await tester.sendKeyEvent(LogicalKeyboardKey.f4); // holds again...
+    await settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f4);
+    await settle(tester);
+    await tapKey(tester, 'held_discard_0');
+    expect(find.text('لا توجد فواتير معلّقة'), findsOneWidget);
+
+    await tester.runAsync(db.close);
+  });
+
+  testWidgets('F4 with nothing held says so', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await prepare(tester, db);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f4);
+    await settle(tester);
+    expect(find.text('لا توجد فواتير معلّقة'), findsOneWidget);
+    await tester.runAsync(db.close);
+  });
 }

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/app_providers.dart';
 import '../../domain/permissions.dart';
+import '../pos/cart.dart';
 import '../pos/pos_actions.dart';
 import '../pos/pos_providers.dart';
 import '../pos/pos_screen.dart';
@@ -59,6 +60,14 @@ class HomeShell extends ConsumerWidget {
               return null;
             },
           ),
+          HoldInvoiceIntent: CallbackAction<HoldInvoiceIntent>(
+            onInvoke: (_) {
+              if (ref.read(posSearchFocusNodeProvider).context != null) {
+                holdOrResumeFlow(context, ref);
+              }
+              return null;
+            },
+          ),
           ToggleUnitIntent: CallbackAction<ToggleUnitIntent>(
             onInvoke: (_) {
               if (ref.read(posSearchFocusNodeProvider).context != null) {
@@ -82,7 +91,11 @@ class HomeShell extends ConsumerWidget {
               title: Text('مرحباً، ${session?.user.displayName ?? ''}'),
               actions: [
                 TextButton(
-                  onPressed: () => ref.read(sessionProvider.notifier).signOut(),
+                  onPressed: () {
+                    // the next user must not inherit this cart
+                    ref.read(cartProvider.notifier).clear();
+                    ref.read(sessionProvider.notifier).signOut();
+                  },
                   child: const Text(
                     'تسجيل الخروج',
                     style: TextStyle(color: Color(0xFFFFFFFF)),

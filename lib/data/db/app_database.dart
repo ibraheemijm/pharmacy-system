@@ -66,7 +66,7 @@ class AppDatabase extends _$AppDatabase {
       AppDatabase(driftDatabase(name: 'pharmacy_system'));
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -141,6 +141,12 @@ class AppDatabase extends _$AppDatabase {
                 ),
               );
             }
+          }
+          if (from < 6) {
+            // P4-05: held invoices keep their cart as JSON on the invoice.
+            final cols = await customSelect("PRAGMA table_info('invoices')").get();
+            final has = cols.any((c) => c.read<String>('name') == 'held_payload');
+            if (!has) await m.addColumn(invoices, invoices.heldPayload);
           }
         },
         beforeOpen: (details) async {

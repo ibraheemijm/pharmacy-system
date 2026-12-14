@@ -470,6 +470,13 @@ class ProductRepository {
     return _hitsForIds(ids, exactSet, includeInactive, today);
   }
 
+  /// Fresh search hits (current stock) for known product ids; inactive and
+  /// deleted products are left out. Order follows [ids].
+  Future<List<ProductHit>> hitsByIds(List<String> ids, {DateTime? today}) {
+    if (ids.isEmpty) return Future.value(const []);
+    return _hitsForIds(ids, const {}, false, today);
+  }
+
   Future<List<ProductHit>> _hitsForIds(
     List<String> ids,
     Set<String> exactSet,
