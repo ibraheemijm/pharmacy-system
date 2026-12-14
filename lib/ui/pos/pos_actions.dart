@@ -4,14 +4,17 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/app_providers.dart';
 import '../../data/repositories/product_repository.dart';
 import '../../data/repositories/sale_repository.dart';
+import '../../data/repositories/shift_repository.dart';
 import '../shift/shift_actions.dart' show showSnack;
 import '../../domain/invoice_math.dart';
+import '../../domain/money.dart';
 import '../../domain/payment_plan.dart';
 import 'alternatives_dialog.dart';
 import 'cart.dart';
 import 'catalog_dialog.dart';
 import 'held_dialog.dart';
 import 'payment_dialog.dart';
+import '../products/products_providers.dart';
 import 'pos_providers.dart';
 
 /// Adds [hit] to the cart and explains refusals in Arabic.
@@ -205,11 +208,48 @@ Future<void> payFlow(
   if (node.context != null) node.requestFocus();
 }
 
-/// Persists the sale. Implemented in P4-07.
+/// Saves the sale (one transaction), clears the cart and reports the result.
 Future<void> finishSale(
   BuildContext context,
   WidgetRef ref,
   PaymentPlan plan,
 ) async {
-  showSnack(context, 'جاهز للحفظ: ${plan.total} (الحفظ في P4-07)');
+  final shift = await ref.read(currentShiftProvider.future);
+  final session = ref.read(sessionProvider);
+  if (shift == null || session == null) return;
+  final cart = ref.read(cartProvider);
+  try {
+    final invoice = await ref.read(saleRepositoryProvider).complete(
+          shiftId: shift.id,
+          userId: session.user.id,
+          plan: plan,
+          lines: [
+            for (final l in cart.lines)
+              HeldLine(
+                productId: l.productId,
+                unitId: l.unit.id,
+                quantity: l.quantity,
+              ),
+          ],
+        );
+    ref.read(cartProvider.notifier).clear();
+    ref.invalidate(posSearchProvider);
+    ref.invalidate(productsListProvider);
+    ref.invalidate(shiftFiguresProvider);
+    if (!context.mounted) return;
+    final change = plan.change > 0 ? ' — الباقي للزبون ${formatAmount(plan.change)}' : '';
+    showSnack(context, 'تم البيع ${invoice.invoiceNumber}$change');
+  } on InsufficientStockException {
+    ref.invalidate(posSearchProvider);
+    if (context.mounted) {
+      showSnack(context, 'المخزون تغيّر ولا يكفي أحد الأصناف: راجع السلة');
+    }
+  } on PriceChangedException {
+    if (context.mounted) {
+      showSnack(context, 'تغيّر سعر أحد الأصناف: أعد بناء السلة');
+    }
+  } on ShiftNotOpenException {
+    ref.invalidate(currentShiftProvider);
+    if (context.mounted) showSnack(context, 'الوردية مغلقة');
+  }
 }

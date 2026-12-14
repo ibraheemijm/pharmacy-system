@@ -286,6 +286,10 @@ void main() {
     expect(find.text('آجل: 500'), findsOneWidget);
     await tapKey(tester, 'pay_confirm');
     expect(find.text('الدفع'), findsNothing);
+    expect(find.textContaining('تم البيع INV-000001'), findsOneWidget);
+    final inv = (await tester.runAsync(() => db.select(db.invoices).getSingle()))!;
+    expect([inv.total, inv.paidTotal, inv.dueAmount], [800, 300, 500]);
+    expect(find.text('السلة فارغة'), findsOneWidget);
 
     await tester.runAsync(db.close);
   });
@@ -307,7 +311,9 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.f12);
     await settle(tester);
     expect(find.text('الدفع'), findsNothing);
-    expect(find.textContaining('جاهز للحفظ: 800'), findsOneWidget);
+    expect(find.textContaining('تم البيع INV-000001'), findsOneWidget);
+    expect(find.text('السلة فارغة'), findsOneWidget);
+    expect(await tester.runAsync(() => db.select(db.invoices).get()), hasLength(1));
     await tester.runAsync(db.close);
   });
 }
