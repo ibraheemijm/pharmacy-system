@@ -5,10 +5,13 @@ import '../../data/app_providers.dart';
 import '../../data/repositories/product_repository.dart';
 import '../../data/repositories/sale_repository.dart';
 import '../shift/shift_actions.dart' show showSnack;
+import '../../domain/invoice_math.dart';
+import '../../domain/payment_plan.dart';
 import 'alternatives_dialog.dart';
 import 'cart.dart';
 import 'catalog_dialog.dart';
 import 'held_dialog.dart';
+import 'payment_dialog.dart';
 import 'pos_providers.dart';
 
 /// Adds [hit] to the cart and explains refusals in Arabic.
@@ -153,4 +156,60 @@ Future<void> holdOrResumeFlow(BuildContext context, WidgetRef ref) async {
   }
   final node = ref.read(posSearchFocusNodeProvider);
   if (node.context != null) node.requestFocus();
+}
+
+/// F8 (dialog) and F12 (quick cash): collects a [PaymentPlan] for the cart.
+/// Saving the sale is P4-07 ([finishSale]).
+Future<void> payFlow(
+  BuildContext context,
+  WidgetRef ref, {
+  bool quick = false,
+}) async {
+  final shift = await ref.read(currentShiftProvider.future);
+  if (!context.mounted) return;
+  if (shift == null) {
+    showSnack(context, 'افتح وردية أولاً');
+    return;
+  }
+  final cart = ref.read(cartProvider);
+  if (cart.isEmpty) {
+    showSnack(context, 'السلة فارغة');
+    return;
+  }
+  if (cart.hasUnpriced) {
+    showSnack(context, 'في السلة صنف بلا سعر: احذفه أو سعّره من الأصناف');
+    return;
+  }
+  PaymentPlan? plan;
+  if (quick) {
+    final check = checkPayment(
+      lines: [
+        for (final l in cart.lines)
+          LineInput(unitPrice: l.unitPrice, quantityUnits: l.quantity),
+      ],
+      cashTendered: cart.total,
+    );
+    plan = check.plan;
+    if (plan == null) {
+      showSnack(context, check.error ?? 'تعذّر الدفع');
+      return;
+    }
+  } else {
+    plan = await showDialog<PaymentPlan>(
+      context: context,
+      builder: (_) => PaymentDialog(cart: cart),
+    );
+  }
+  if (plan != null && context.mounted) await finishSale(context, ref, plan);
+  final node = ref.read(posSearchFocusNodeProvider);
+  if (node.context != null) node.requestFocus();
+}
+
+/// Persists the sale. Implemented in P4-07.
+Future<void> finishSale(
+  BuildContext context,
+  WidgetRef ref,
+  PaymentPlan plan,
+) async {
+  showSnack(context, 'جاهز للحفظ: ${plan.total} (الحفظ في P4-07)');
 }

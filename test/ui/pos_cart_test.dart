@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pharmacy_system/data/db/app_database.dart';
+import 'package:pharmacy_system/data/repositories/customer_repository.dart';
 import 'package:pharmacy_system/data/repositories/product_repository.dart';
 
 import 'test_helpers.dart';
@@ -252,6 +253,61 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.f4);
     await settle(tester);
     expect(find.text('لا توجد فواتير معلّقة'), findsOneWidget);
+    await tester.runAsync(db.close);
+  });
+
+  testWidgets('F8 dialog: exact cash, then credit needs a customer',
+      (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await prepare(tester, db);
+    await tester.runAsync(() => CustomerRepository(db)
+        .create(name: 'أحمد', creditLimit: 5000));
+    await addPanadol(tester); // 1 box = 800
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.f8);
+    await settle(tester);
+    expect(find.text('الدفع'), findsOneWidget);
+    expect(find.text('آجل: 0'), findsOneWidget);
+    expect(find.byKey(const Key('pay_discount')), findsNothing); // cashier
+
+    await enterKey(tester, 'pay_cash', '1000');
+    expect(find.text('الباقي للزبون: 200'), findsOneWidget);
+
+    await enterKey(tester, 'pay_cash', '300');
+    expect(find.textContaining('اختر عميلاً'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.byKey(const Key('pay_confirm'))).onPressed,
+        isNull);
+
+    await enterKey(tester, 'pay_customer_search', 'احمد');
+    await settle(tester);
+    final row = find.textContaining('عليه: 0');
+    await tester.tap(row.first);
+    await settle(tester);
+    expect(find.text('آجل: 500'), findsOneWidget);
+    await tapKey(tester, 'pay_confirm');
+    expect(find.text('الدفع'), findsNothing);
+
+    await tester.runAsync(db.close);
+  });
+
+  testWidgets('F12 quick cash on an empty cart explains', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await prepare(tester, db);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f12);
+    await settle(tester);
+    expect(find.text('السلة فارغة'), findsWidgets);
+    await tester.runAsync(db.close);
+  });
+
+  testWidgets('F12 pays the whole cart in cash without a dialog',
+      (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await prepare(tester, db);
+    await addPanadol(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f12);
+    await settle(tester);
+    expect(find.text('الدفع'), findsNothing);
+    expect(find.textContaining('جاهز للحفظ: 800'), findsOneWidget);
     await tester.runAsync(db.close);
   });
 }

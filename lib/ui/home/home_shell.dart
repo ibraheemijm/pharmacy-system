@@ -68,6 +68,22 @@ class HomeShell extends ConsumerWidget {
               return null;
             },
           ),
+          PayIntent: CallbackAction<PayIntent>(
+            onInvoke: (_) {
+              if (ref.read(posSearchFocusNodeProvider).context != null) {
+                payFlow(context, ref);
+              }
+              return null;
+            },
+          ),
+          QuickCashIntent: CallbackAction<QuickCashIntent>(
+            onInvoke: (_) {
+              if (ref.read(posSearchFocusNodeProvider).context != null) {
+                payFlow(context, ref, quick: true);
+              }
+              return null;
+            },
+          ),
           ToggleUnitIntent: CallbackAction<ToggleUnitIntent>(
             onInvoke: (_) {
               if (ref.read(posSearchFocusNodeProvider).context != null) {

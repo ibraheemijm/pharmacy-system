@@ -195,7 +195,9 @@ class _PosBodyState extends ConsumerState<_PosBody> {
                           const Spacer(),
                           FilledButton(
                             key: const Key('pos_pay_button'),
-                            onPressed: null,
+                            onPressed: cart.isEmpty
+                                ? null
+                                : () => payFlow(context, ref),
                             child: const Text('دفع (F8)'),
                           ),
                         ],
