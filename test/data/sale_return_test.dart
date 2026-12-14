@@ -135,8 +135,8 @@ void main() {
     await expectLater(giveBack(inv, item.id, 5), throwsA(isA<InvalidReturnException>()));
     await giveBack(inv, item.id, 4);
     await expectLater(giveBack(inv, item.id, 1), throwsA(isA<InvalidReturnException>()));
-    await expectLater(
-      sales.returnItems(
+    expect(
+      () => sales.returnItems(
           invoiceId: inv.id, shiftId: shift.id, userId: user.id, lines: const []),
       throwsA(isA<InvalidReturnException>()),
     );
@@ -164,7 +164,7 @@ void main() {
       () async {
     final c = await CustomerRepository(db).create(name: 'أحمد', creditLimit: 5000);
     // 800 total, 300 cash, 500 on credit
-    final inv = await sell(2, 1, plan(800, 1, cash: 300, customer: c.id, limit: 5000));
+    final inv = await sell(0, 1, plan(800, 1, cash: 300, customer: c.id, limit: 5000));
     final item = await db.select(db.invoiceItems).getSingle();
     expect(await db.customerBalance(c.id), 500);
 
