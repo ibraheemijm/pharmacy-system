@@ -3,8 +3,7 @@
 > يُحدَّث بعد **كل** مهمة. لا تحذف مدخلات قديمة.
 
 ## NEXT — الخطوة التالية بدقة
-- **P4-06** الدفع: حوار **F8** (إجمالي، خصم فاتورة بمبلغ أو نسبة عبر `percentDiscount`، دفعات نقد/بنك، عميل اختياري، الباقي = آجل ويتطلب عميلاً ضمن `creditLimit`، الباقي للزبون `change`) و**F12** كاش سريع (يدفع الإجمالي كاملاً نقداً فوراً). استخدم `computeInvoice`. ارفض السلة إن كان `cart.hasUnpriced` أو فارغة. هذه المهمة تجمع بيانات الدفع فقط وتُنتج `PaymentPlan`؛ الحفظ الفعلي في **P4-07**. قد تحتاج `CustomerRepository` (بحث/إنشاء عميل سريع + `customerBalance`) — راجع `party_tables.dart`.
-- **P4-07** `SaleRepository.complete(...)`: معاملة واحدة (D-008): FEFO بـ `allocateFefo` على التشغيلات غير المنتهية، `invoices` completed برقم تسلسلي، `invoice_items` (لقطة الوحدة D-016 + costAmount)، حركات `sale` سالبة، `payments`، قيد دفتر العميل للآجل، audit؛ ثم تفريغ السلة. بعدها شغّل «Windows build» ليجرّب المستخدم البيع كاملاً.
+- **P4-07** حفظ البيع: استبدل `finishSale` في `lib/ui/pos/pos_actions.dart` (حالياً يعرض رسالة فقط) باستدعاء `SaleRepository.complete(shiftId, userId, cartLines, PaymentPlan)` في **معاملة واحدة** (D-008): (1) تحقق مجدداً من المخزون وارفض إن تغيّر؛ (2) FEFO بـ `allocateFefo` على تشغيلات الصنف غير المنتهية (حتى يوم الانتهاء شاملاً) بالأساسي؛ (3) `invoices` completed برقم تسلسلي (مثلاً `INV-000001` من عدّاد داخل المعاملة)، `issuedAt`، المجاميع، `paidTotal`=cash+bank، `dueAmount`، `customerId`؛ (4) `invoice_items` سطر لكل تشغيلة مستخدمة (لقطة unitName/unitFactor/unitPrice، `quantityBase`، `costAmount` بـ `costOfIssue` D-016، وتوزيع خصم الفاتورة نسبياً على الأسطر بحيث يتطابق مجموع `lineTotal` مع الإجمالي)؛ (5) حركات `sale` سالبة (`costAmount` سالب)؛ (6) `payments` موجبة: cash (بقيمة الباقي في الدرج) وbank بـ shiftId؛ (7) قيد `customer_ledger` من نوع invoice بقيمة الآجل؛ (8) audit `invoice.complete`. ثم تفريغ السلة، رسالة نجاح بالرقم، وتحديث `posSearchProvider/productsListProvider`. اختبارات: FEFO عبر تشغيلتين، الخصم، الآجل، فشل = تراجع كامل، تأثير على `shiftFigures` (النقد المتوقع). بعدها شغّل «Windows build» ليجرّب المستخدم البيع.
 - ثم P4-08 مرتجعات، P4-09 طباعة.
 - أخطاء/عوائق معلّقة: لا شيء.
 
@@ -21,6 +20,13 @@
 ```
 
 ---
+
+### 2026-12-14 — P4-06
+- ما تم: `payment_plan.dart` (`checkPayment`)، `CustomerRepository` (create/search/byId مع الرصيد)، حوار **F8** (خصم بمبلغ/نسبة لمن يملك الصلاحية، نقد/بنك، اختيار عميل أو إنشاؤه، ملخص حي وأخطاء عربية)، **F12** كاش سريع، زر «دفع» في شاشة البيع. الحفظ الفعلي مؤجل إلى P4-07 (`finishSale` مؤقت).
+- الملفات: lib/domain/payment_plan.dart, lib/data/repositories/customer_repository.dart, lib/ui/pos/{payment_dialog,pos_actions,pos_screen}.dart, lib/ui/home/home_shell.dart, lib/data/app_providers.dart, test/{domain/payment_plan,data/customer_repository,ui/pos_cart}_test.dart
+- الاختبارات: CI نجح — 196 اختباراً، analyze بلا ملاحظات (محاولتان فشلتا بأخطاء استيراد في ملف اختبار واحد).
+- قرارات/ملاحظات: D-028. تذكير: التحذيرات (وليس infos) تفشل CI.
+- Commit: f953dad
 
 ### 2026-12-14 — P4-05
 - ما تم: تعليق الفاتورة واستدعاؤها (**F4**): `SaleRepository` (hold/listHeld/resume/discard)، ترحيل **v6** (`invoices.held_payload`)، `HeldDialog`، `holdOrResumeFlow`، `ProductRepository.hitsByIds`، `CartNotifier.loadLine`، تفريغ السلة عند تسجيل الخروج.
