@@ -3,8 +3,9 @@
 > يُحدَّث بعد **كل** مهمة. لا تحذف مدخلات قديمة.
 
 ## NEXT — الخطوة التالية بدقة
-- **P4-05** تعليق الفاتورة واستدعاؤها (F4): السلة الحالية تُحفظ كفاتورة `held` في جداول المبيعات (راجع `sales_tables.dart`: invoices/invoice_items وحالة `held`؛ تذكّر أن الإغلاق يُمنع مع فواتير معلّقة D-020) دون أي حركة مخزون. أضف `SaleRepository.hold(cart lines, shiftId, userId)`، `listHeld(shiftId)`، `resume(id)` (يُرجع الأسطر ويحذف المعلّقة حذفاً ناعماً أو يغيّر حالتها)، وحوار F4: إن كانت السلة غير فارغة فعلّقها (ثم أفرغها)، وإن كانت فارغة فاعرض المعلّقات لاستدعاء إحداها. `HoldInvoiceIntent` handler في HomeShell بنمط `pos_actions.dart`. أعد بناء `ProductHit` للأسطر المستدعاة بـ `ProductRepository.search/_hitsForIds` (قد تحتاج دالة عامة `hitsByIds`) لأن المخزون قد تغيّر.
-- ثم **P4-06** الدفع (F8/F12 والآجل؛ ارفض `cart.hasUnpriced`)، **P4-07** حفظ البيع في معاملة واحدة (D-008)، P4-08 مرتجعات، P4-09 طباعة.
+- **P4-06** الدفع: حوار **F8** (إجمالي، خصم فاتورة بمبلغ أو نسبة عبر `percentDiscount`، دفعات نقد/بنك، عميل اختياري، الباقي = آجل ويتطلب عميلاً ضمن `creditLimit`، الباقي للزبون `change`) و**F12** كاش سريع (يدفع الإجمالي كاملاً نقداً فوراً). استخدم `computeInvoice`. ارفض السلة إن كان `cart.hasUnpriced` أو فارغة. هذه المهمة تجمع بيانات الدفع فقط وتُنتج `PaymentPlan`؛ الحفظ الفعلي في **P4-07**. قد تحتاج `CustomerRepository` (بحث/إنشاء عميل سريع + `customerBalance`) — راجع `party_tables.dart`.
+- **P4-07** `SaleRepository.complete(...)`: معاملة واحدة (D-008): FEFO بـ `allocateFefo` على التشغيلات غير المنتهية، `invoices` completed برقم تسلسلي، `invoice_items` (لقطة الوحدة D-016 + costAmount)، حركات `sale` سالبة، `payments`، قيد دفتر العميل للآجل، audit؛ ثم تفريغ السلة. بعدها شغّل «Windows build» ليجرّب المستخدم البيع كاملاً.
+- ثم P4-08 مرتجعات، P4-09 طباعة.
 - أخطاء/عوائق معلّقة: لا شيء.
 
 ---
@@ -20,6 +21,13 @@
 ```
 
 ---
+
+### 2026-12-14 — P4-05
+- ما تم: تعليق الفاتورة واستدعاؤها (**F4**): `SaleRepository` (hold/listHeld/resume/discard)، ترحيل **v6** (`invoices.held_payload`)، `HeldDialog`، `holdOrResumeFlow`، `ProductRepository.hitsByIds`، `CartNotifier.loadLine`، تفريغ السلة عند تسجيل الخروج.
+- الملفات: lib/data/{db/app_database,db/tables/sales_tables,repositories/sale_repository,repositories/product_repository,app_providers}.dart, lib/ui/pos/{held_dialog,pos_actions,cart}.dart, lib/ui/home/home_shell.dart, test/data/{sale_repository,migration_v6,migration_v5,app_database}_test.dart, test/ui/pos_cart_test.dart
+- الاختبارات: CI نجح — 183 اختباراً، analyze بلا ملاحظات (محاولة أولى فشلت: خطوة v6 على قاعدة اختبار v4 المبنية يدوياً بلا جدول invoices → صارت تنشئه عند غيابه؛ واختباران قديمان يؤكدان رقم الإصدار حُدّثا).
+- قرارات/ملاحظات: D-027.
+- Commit: c8d2afa
 
 ### 2026-12-13 — P4-04
 - ما تم: `ProductRepository.alternatives(id)` (نفس المادة الفعالة بعد التوحيد العربي/اللاتيني، فعّال فقط، المتوفر أولاً ثم الأرخص لكل وحدة أساسية ثم الاسم)، استخراج `_hitsForIds` من `search`، حوار **F2** (مصدره أعلى نتيجة لما كُتب في البحث وإلا السطر المحدد في السلة) مع إضافة البديل المختار، و`posQueryProvider` يتتبع نص البحث.
