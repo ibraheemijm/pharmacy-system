@@ -18,7 +18,7 @@ void main() {
   late User user;
   late Shift shift;
   late Product panadol;
-  late List<ProductUnit> units; // box, strip, pill
+  late List<ProductUnit> units; // index 0 = box, 1 = strip, 2 = pill (biggest first)
   late String b1; // expires first, 150 base, cost 300
   late String b2; // expires later, 100 base, cost 400
   final now = DateTime.utc(2026, 12, 14, 9);
@@ -107,7 +107,7 @@ void main() {
   });
 
   test('FEFO spans two batches; lines add up exactly', () async {
-    final inv = await complete([sell(0, 1)].map((_) => sell(2, 2)).toList(),
+    final inv = await complete([sell(0, 2)],
         plan([(800, 2)], cash: 1600));
     expect(inv.total, 1600);
     final items = await (db.select(db.invoiceItems)
@@ -128,7 +128,7 @@ void main() {
   });
 
   test('discount is carried to the items and totals', () async {
-    final inv = await complete([sell(2, 1)],
+    final inv = await complete([sell(0, 1)],
         plan([(800, 1)], discount: 100, cash: 700));
     expect([inv.subtotal, inv.discountTotal, inv.total], [800, 100, 700]);
     final item = await db.select(db.invoiceItems).getSingle();
@@ -137,7 +137,7 @@ void main() {
   });
 
   test('change is not drawer cash; split with bank', () async {
-    await complete([sell(2, 1)], plan([(800, 1)], cash: 1000)); // 200 back
+    await complete([sell(0, 1)], plan([(800, 1)], cash: 1000)); // 200 back
     await complete([sell(1, 2)], plan([(90, 2)], cash: 80, bank: 100));
     final f = await shifts.figures(shift.id);
     expect(f.cashReceived, 800 + 80);
@@ -146,7 +146,7 @@ void main() {
 
   test('credit sale writes the customer ledger', () async {
     final c = await CustomerRepository(db).create(name: 'أحمد', creditLimit: 5000);
-    final inv = await complete([sell(2, 1)],
+    final inv = await complete([sell(0, 1)],
         plan([(800, 1)], cash: 300, customerId: c.id, limit: 5000));
     expect([inv.paidTotal, inv.dueAmount, inv.customerId], [300, 500, c.id]);
     expect(await db.customerBalance(c.id), 500);
@@ -157,7 +157,7 @@ void main() {
   test('not enough stock: nothing is written at all', () async {
     final before = (await db.select(db.stockMovements).get()).length;
     await expectLater(
-      complete([sell(2, 3)], plan([(800, 3)], cash: 2400)), // 300 > 250
+      complete([sell(0, 3)], plan([(800, 3)], cash: 2400)), // 300 > 250
       throwsA(isA<InsufficientStockException>()),
     );
     expect(await db.select(db.invoices).get(), isEmpty);
@@ -190,14 +190,14 @@ void main() {
       late.complete(
           shiftId: shift.id,
           userId: user.id,
-          lines: [sell(2, 2)],
+          lines: [sell(0, 2)],
           plan: plan([(800, 2)], cash: 1600)),
       throwsA(isA<InsufficientStockException>()),
     );
     final inv = await late.complete(
         shiftId: shift.id,
         userId: user.id,
-        lines: [sell(2, 1)],
+        lines: [sell(0, 1)],
         plan: plan([(800, 1)], cash: 800));
     final item = await (db.select(db.invoiceItems)
           ..where((i) => i.invoiceId.equals(inv.id)))
@@ -207,14 +207,14 @@ void main() {
 
   test('price mismatch, bad plan and closed shift are refused', () async {
     await expectLater(
-      complete([sell(2, 1)], plan([(700, 1)], cash: 700)),
+      complete([sell(0, 1)], plan([(700, 1)], cash: 700)),
       throwsA(isA<PriceChangedException>()),
     );
     await expectLater(
       sales.complete(
         shiftId: shift.id,
         userId: user.id,
-        lines: [sell(2, 1)],
+        lines: [sell(0, 1)],
         plan: const PaymentPlan(
             subtotal: 800, discount: 0, total: 800, cash: 100, bank: 0, change: 0, due: 0),
       ),
@@ -223,7 +223,7 @@ void main() {
     await shifts.closeShift(
         shiftId: shift.id, countedCash: 0, closedByUserId: user.id);
     await expectLater(
-      complete([sell(2, 1)], plan([(800, 1)], cash: 800)),
+      complete([sell(0, 1)], plan([(800, 1)], cash: 800)),
       throwsA(isA<ShiftNotOpenException>()),
     );
   });

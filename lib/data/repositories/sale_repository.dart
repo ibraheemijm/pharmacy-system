@@ -179,7 +179,7 @@ class SaleRepository {
 
   Future<String> _nextInvoiceNumber() async {
     final row = await _db.customSelect(
-      "SELECT COALESCE(MAX(CAST(SUBSTR(invoice_number, 5) AS INTEGER)), 0) AS n "
+      'SELECT COALESCE(MAX(CAST(SUBSTR(invoice_number, 5) AS INTEGER)), 0) AS n '
       "FROM invoices WHERE invoice_number LIKE 'INV-%'",
       readsFrom: {_db.invoices},
     ).getSingle();
