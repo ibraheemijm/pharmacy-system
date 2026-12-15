@@ -9,7 +9,7 @@ Future<bool> printReceipt(ReceiptData data, ReceiptPaper paper) async {
     final bytes = await buildReceiptPdf(data, paper);
     return await Printing.layoutPdf(
       name: data.invoiceNumber,
-      format: receiptPageFormat(paper),
+      format: receiptFormatFromPdf(bytes, paper),
       onLayout: (_) async => bytes,
     );
   } on Object {

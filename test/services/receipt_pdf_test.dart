@@ -30,6 +30,10 @@ void main() {
       final bytes = await buildReceiptPdf(data, paper, fontBytes: font);
       expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
       expect(bytes.length, greaterThan(1000));
+      final f = receiptFormatFromPdf(bytes, paper);
+      expect(f.height.isFinite, isTrue);
+      expect(f.height, greaterThan(50));
+      expect(f.width, closeTo(receiptPageFormat(paper).width, 0.5));
     });
   }
 

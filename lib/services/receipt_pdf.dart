@@ -96,3 +96,23 @@ Future<Uint8List> buildReceiptPdf(
   ));
   return doc.save();
 }
+
+/// Reads the real page size (points) from a generated receipt PDF.
+///
+/// The receipt page is built with an unbounded height so it fits its content;
+/// the PDF then carries a finite MediaBox. Printer drivers cannot handle an
+/// infinite height (D-033: this produced blank prints), so the printing layer
+/// must be given this finite format instead.
+PdfPageFormat receiptFormatFromPdf(Uint8List bytes, ReceiptPaper paper) {
+  final text = String.fromCharCodes(bytes);
+  final m = RegExp(
+    r'MediaBox\s*\[\s*0\s+0\s+([0-9.]+)\s+([0-9.]+)\s*\]',
+  ).firstMatch(text);
+  final fallback = receiptPageFormat(paper);
+  if (m == null) {
+    return PdfPageFormat(fallback.width, 600 * PdfPageFormat.mm / 2);
+  }
+  final w = double.parse(m.group(1)!);
+  final h = double.parse(m.group(2)!);
+  return PdfPageFormat(w, h);
+}
