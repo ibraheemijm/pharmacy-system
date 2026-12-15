@@ -1,0 +1,98 @@
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+
+import '../domain/money.dart';
+import '../domain/receipt.dart';
+
+String _two(int n) => n.toString().padLeft(2, '0');
+
+String formatReceiptDate(DateTime utc) {
+  final d = utc.toLocal();
+  return '${d.year}-${_two(d.month)}-${_two(d.day)}  ${_two(d.hour)}:${_two(d.minute)}';
+}
+
+/// Roll-paper page format for a receipt.
+PdfPageFormat receiptPageFormat(ReceiptPaper paper) => PdfPageFormat(
+      paper.widthMm * PdfPageFormat.mm,
+      double.infinity,
+      marginAll: 3 * PdfPageFormat.mm,
+    );
+
+/// Builds the receipt as a PDF sized for a thermal roll (RTL, Arabic font).
+/// Printing it through the installed Windows printer driver works with any
+/// printer, thermal or not.
+Future<Uint8List> buildReceiptPdf(
+  ReceiptData r,
+  ReceiptPaper paper, {
+  Uint8List? fontBytes,
+}) async {
+  final bytes = fontBytes ??
+      (await rootBundle.load('assets/fonts/NotoNaskhArabic.ttf'))
+          .buffer
+          .asUint8List();
+  final font = pw.Font.ttf(ByteData.sublistView(bytes));
+  final small = paper == ReceiptPaper.mm58;
+  final base = pw.TextStyle(font: font, fontSize: small ? 8 : 9.5);
+  final bold = base.copyWith(fontWeight: pw.FontWeight.bold);
+  final big = base.copyWith(fontSize: small ? 11 : 13, fontWeight: pw.FontWeight.bold);
+
+  pw.Widget center(String t, [pw.TextStyle? s]) => pw.Center(
+        child: pw.Text(t, style: s ?? base, textAlign: pw.TextAlign.center),
+      );
+  pw.Widget row(String label, String value, [pw.TextStyle? s]) => pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(vertical: 1),
+        child: pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          children: [
+            pw.Text(label, style: s ?? base),
+            pw.Text(value, style: s ?? base),
+          ],
+        ),
+      );
+  final rule = pw.Divider(thickness: 0.5, height: 6);
+
+  final doc = pw.Document();
+  doc.addPage(pw.Page(
+    pageFormat: receiptPageFormat(paper),
+    textDirection: pw.TextDirection.rtl,
+    build: (_) => pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        center(r.pharmacyName, big),
+        if (r.phone != null && r.phone!.isNotEmpty) center(r.phone!),
+        rule,
+        row('فاتورة', r.invoiceNumber, bold),
+        row('التاريخ', formatReceiptDate(r.issuedAt)),
+        if (r.cashierName != null) row('الكاشير', r.cashierName!),
+        if (r.customerName != null) row('العميل', r.customerName!),
+        rule,
+        for (final l in r.lines) ...[
+          pw.Text(l.name, style: bold),
+          row(
+            '${l.quantity} ${l.unitName} × ${formatAmount(l.unitPrice)}',
+            formatAmount(l.total),
+          ),
+        ],
+        rule,
+        if (r.discount > 0) ...[
+          row('المجموع', formatAmount(r.subtotal)),
+          row('الخصم', formatAmount(r.discount)),
+        ],
+        row('الإجمالي', formatAmount(r.total), big),
+        if (r.cash > 0) row('نقد', formatAmount(r.cash)),
+        if (r.bank > 0) row('بنك', formatAmount(r.bank)),
+        if (r.change != null && r.change! > 0)
+          row('الباقي للزبون', formatAmount(r.change!)),
+        if (r.due > 0) row('آجل', formatAmount(r.due), bold),
+        rule,
+        center(r.footer == null || r.footer!.isEmpty
+            ? 'شكراً لزيارتكم'
+            : r.footer!),
+      ],
+    ),
+  ));
+  return doc.save();
+}

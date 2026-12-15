@@ -5,6 +5,7 @@ import '../../data/app_providers.dart';
 import '../../data/repositories/sale_repository.dart';
 import '../../data/repositories/shift_repository.dart';
 import '../../domain/money.dart';
+import '../pos/pos_actions.dart' show printInvoice;
 import '../pos/pos_providers.dart';
 import '../products/products_providers.dart';
 
@@ -136,6 +137,14 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
           ),
           if (d != null) ...[
             const SizedBox(height: 16),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton(
+                key: const Key('ret_print'),
+                onPressed: () => printInvoice(context, ref, d.invoice.id),
+                child: const Text('طباعة الفاتورة'),
+              ),
+            ),
             Text('فاتورة ${d.invoice.invoiceNumber} · الإجمالي '
                 '${formatAmount(d.invoice.total)}'
                 '${d.invoice.dueAmount > 0 ? ' · آجل ${formatAmount(d.invoice.dueAmount)}' : ''}'),

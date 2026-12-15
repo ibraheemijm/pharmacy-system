@@ -2,6 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/app_providers.dart';
+import '../../data/repositories/settings_repository.dart';
+import '../../domain/receipt.dart';
+import '../../services/receipt_printer.dart';
 import '../../data/repositories/product_repository.dart';
 import '../../data/repositories/sale_repository.dart';
 import '../../data/repositories/shift_repository.dart';
@@ -238,7 +241,20 @@ Future<void> finishSale(
     ref.invalidate(shiftFiguresProvider);
     if (!context.mounted) return;
     final change = plan.change > 0 ? ' — الباقي للزبون ${formatAmount(plan.change)}' : '';
-    showSnack(context, 'تم البيع ${invoice.invoiceNumber}$change');
+    final settings = ref.read(settingsRepositoryProvider);
+    final auto = await settings.get(SettingKeys.autoPrint) == '1';
+    if (!context.mounted) return;
+    if (auto) {
+      showSnack(context, 'تم البيع ${invoice.invoiceNumber}$change');
+      await printInvoice(context, ref, invoice.id, change: plan.change);
+    } else {
+      showSnack(
+        context,
+        'تم البيع ${invoice.invoiceNumber}$change',
+        actionLabel: 'طباعة',
+        onAction: () => printInvoice(context, ref, invoice.id, change: plan.change),
+      );
+    }
   } on InsufficientStockException {
     ref.invalidate(posSearchProvider);
     if (context.mounted) {
@@ -251,5 +267,23 @@ Future<void> finishSale(
   } on ShiftNotOpenException {
     ref.invalidate(currentShiftProvider);
     if (context.mounted) showSnack(context, 'الوردية مغلقة');
+  }
+}
+
+/// Prints the receipt of [invoiceId] with the configured paper width.
+Future<void> printInvoice(
+  BuildContext context,
+  WidgetRef ref,
+  String invoiceId, {
+  int? change,
+}) async {
+  final data =
+      await ref.read(saleRepositoryProvider).receiptFor(invoiceId, change: change);
+  final paper = ReceiptPaper.fromSetting(
+      await ref.read(settingsRepositoryProvider).get(SettingKeys.receiptPaper));
+  if (data == null) return;
+  final ok = await printReceipt(data, paper);
+  if (!ok && context.mounted) {
+    showSnack(context, 'لم تتم الطباعة (تحقق من الطابعة)');
   }
 }

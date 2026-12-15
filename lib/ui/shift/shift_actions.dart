@@ -14,8 +14,18 @@ import 'shift_dialogs.dart';
 // HomeShell), because the cards that trigger a flow are replaced when a shift
 // opens or closes.
 
-void showSnack(BuildContext context, String message) {
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+void showSnack(
+  BuildContext context,
+  String message, {
+  String? actionLabel,
+  VoidCallback? onAction,
+}) {
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    content: Text(message),
+    action: (actionLabel != null && onAction != null)
+        ? SnackBarAction(label: actionLabel, onPressed: onAction)
+        : null,
+  ));
 }
 
 Future<void> openShiftFlow(

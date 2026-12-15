@@ -8,6 +8,7 @@ import 'repositories/expense_repository.dart';
 import 'repositories/product_repository.dart';
 import 'repositories/sale_repository.dart';
 import 'repositories/purchase_repository.dart';
+import 'repositories/settings_repository.dart';
 import 'repositories/shift_repository.dart';
 
 /// The single local database. Tests override it with an in-memory one.
@@ -76,4 +77,8 @@ final saleRepositoryProvider = Provider<SaleRepository>(
 
 final customerRepositoryProvider = Provider<CustomerRepository>(
   (ref) => CustomerRepository(ref.watch(databaseProvider)),
+);
+
+final settingsRepositoryProvider = Provider<SettingsRepository>(
+  (ref) => SettingsRepository(ref.watch(databaseProvider)),
 );

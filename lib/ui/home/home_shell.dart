@@ -10,6 +10,7 @@ import '../pos/pos_screen.dart';
 import '../products/products_screen.dart';
 import '../purchases/purchase_screen.dart';
 import '../returns/returns_screen.dart';
+import '../settings/settings_screen.dart';
 import '../shift/shift_actions.dart';
 import '../shift/shift_panel.dart';
 import '../shortcuts/app_shortcuts.dart';
@@ -35,6 +36,8 @@ class HomeShell extends ConsumerWidget {
     if (tab == HomeTab.purchases && !canBuy) tab = HomeTab.shift;
     final canReturn = session?.can(Perm.saleReturn) ?? false;
     if (tab == HomeTab.returns && !canReturn) tab = HomeTab.shift;
+    final canSettings = session?.can(Perm.settingsManage) ?? false;
+    if (tab == HomeTab.settings && !canSettings) tab = HomeTab.shift;
 
     return Shortcuts(
       shortcuts: appShortcutMap,
@@ -155,6 +158,15 @@ class HomeShell extends ConsumerWidget {
                               .read(homeTabProvider.notifier)
                               .select(HomeTab.products),
                         ),
+                      if (canSettings)
+                        ListTile(
+                          key: const Key('nav_settings'),
+                          selected: tab == HomeTab.settings,
+                          title: const Text('الإعدادات'),
+                          onTap: () => ref
+                              .read(homeTabProvider.notifier)
+                              .select(HomeTab.settings),
+                        ),
                       if (canReturn)
                         ListTile(
                           key: const Key('nav_returns'),
@@ -184,6 +196,7 @@ class HomeShell extends ConsumerWidget {
                     HomeTab.products => const ProductsScreen(),
                     HomeTab.purchases => const PurchaseScreen(),
                     HomeTab.returns => const ReturnsScreen(),
+                    HomeTab.settings => const SettingsScreen(),
                   },
                 ),
               ],

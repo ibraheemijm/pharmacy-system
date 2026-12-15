@@ -6,10 +6,12 @@ import '../../domain/fefo.dart';
 import '../../domain/money.dart';
 import '../../domain/payment_plan.dart';
 import '../../domain/profit_math.dart';
+import '../../domain/receipt.dart';
 import '../db/app_database.dart';
 import '../db/tables/sales_tables.dart' show paymentMethods;
 import '../db/tables/base_columns.dart' show newUuid;
 import 'audit.dart';
+import 'settings_repository.dart';
 import 'shift_repository.dart';
 
 /// One cart line as stored on a held invoice.
@@ -660,5 +662,65 @@ WHERE b.product_id = ? AND b.deleted_at IS NULL AND s.qty > 0
       return (_db.select(_db.salesReturns)..where((r) => r.id.equals(ret.id)))
           .getSingle();
     });
+  }
+
+  /// Everything a printed receipt needs for a completed invoice. [change] is
+  /// only known right after the sale.
+  Future<ReceiptData?> receiptFor(String invoiceId, {int? change}) async {
+    final inv = await (_db.select(_db.invoices)
+          ..where((i) => i.id.equals(invoiceId) & i.deletedAt.isNull()))
+        .getSingleOrNull();
+    if (inv == null) return null;
+    final items = await (_db.select(_db.invoiceItems)
+          ..where((i) => i.invoiceId.equals(inv.id)))
+        .get();
+    final raw = <ReceiptLine>[];
+    for (final it in items) {
+      final name = await (_db.select(_db.products)
+            ..where((p) => p.id.equals(it.productId)))
+          .map((p) => p.name)
+          .getSingle();
+      raw.add(ReceiptLine(
+        name: name,
+        unitName: it.unitName,
+        quantity: it.quantityUnits,
+        unitPrice: it.unitPrice,
+        total: it.lineTotal,
+      ));
+    }
+    final pays = await (_db.select(_db.payments)
+          ..where((p) => p.invoiceId.equals(inv.id) & p.amount.isBiggerThanValue(0)))
+        .get();
+    int sum(String m) =>
+        pays.where((p) => p.method == m).fold(0, (a, p) => a + p.amount);
+    final cashier = inv.createdBy == null
+        ? null
+        : await (_db.select(_db.users)..where((u) => u.id.equals(inv.createdBy!)))
+            .map((u) => u.displayName)
+            .getSingleOrNull();
+    final customer = inv.customerId == null
+        ? null
+        : await (_db.select(_db.customers)
+              ..where((c) => c.id.equals(inv.customerId!)))
+            .map((c) => c.name)
+            .getSingleOrNull();
+    final settings = SettingsRepository(_db);
+    return ReceiptData(
+      pharmacyName: await settings.get(SettingKeys.pharmacyName) ?? 'الصيدلية',
+      phone: await settings.get(SettingKeys.phone),
+      footer: await settings.get(SettingKeys.receiptFooter),
+      invoiceNumber: inv.invoiceNumber,
+      issuedAt: inv.issuedAt ?? inv.createdAt,
+      cashierName: cashier,
+      customerName: customer,
+      lines: mergeReceiptLines(raw),
+      subtotal: inv.subtotal,
+      discount: inv.discountTotal,
+      total: inv.total,
+      cash: sum('cash'),
+      bank: sum('bank'),
+      due: inv.dueAmount,
+      change: change,
+    );
   }
 }
