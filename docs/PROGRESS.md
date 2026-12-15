@@ -24,9 +24,9 @@
 ### 2026-12-15 — إصلاح P4-09 (إيصال مطبوع فارغ)
 - ما تم: أضفت workflow تشخيصي يدوي `receipt-diagnostic.yml` + `tool/receipt_dump_test.dart` (يولّد PDF ويفحصه بـ poppler: نص، حجم، بكسلات). الملف سليم. غيّرت الطباعة لتمرير الارتفاع الفعلي (`receiptFormatFromPdf`) بدل `infinity`.
 - الملفات: lib/services/{receipt_pdf,receipt_printer}.dart, test/services/receipt_pdf_test.dart, tool/receipt_dump_test.dart, .github/workflows/receipt-diagnostic.yml
-- الاختبارات: انظر Commit التالي لنتيجة CI.
+- الاختبارات: CI نجح — 228 اختباراً، analyze نظيف.
 - قرارات/ملاحظات: D-033. بانتظار تجربة المستخدم على الطابعة الحقيقية بعد إعادة بناء ويندوز.
-- Commit: (يُحدَّث)
+- Commit: cfabc31
 
 ### 2026-12-15 — P5-03
 - ما تم: `SupplierRepository` (إنشاء/تعديل/بحث مع الرصيد/كشف حساب/دفع)، `CustomerRepository.statement/receivePayment`، تبويب «الحسابات» (عملاء/موردون، إجمالي الدين، كشف حساب، تسديد، إضافة)، `party_dialogs.dart` (حوار طرف جديد وحوار تسديد يملكان وحدات التحكم)، وإعادة استخدام حوار العميل الجديد في حوار الدفع.
