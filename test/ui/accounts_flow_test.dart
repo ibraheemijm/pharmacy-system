@@ -36,7 +36,9 @@ void main() {
 
     expect(find.text('شركة النيل'), findsOneWidget);
     expect(find.text('1,000'), findsWidgets);
-    expect(find.textContaining('إجمالي ما علينا للموردين: 1,000'), findsOneWidget);
+    expect(find.byKey(const Key('acc_total')), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('acc_total'))).data,
+        'إجمالي ما علينا للموردين: 1,000');
 
     await tapKey(tester, 'acc_pay_0');
     await enterKey(tester, 'acc_amount', '1500');
@@ -46,8 +48,10 @@ void main() {
     await enterKey(tester, 'acc_amount', '400');
     await tapKey(tester, 'acc_confirm');
     await settle(tester);
+    await settle(tester);
     expect(await tester.runAsync(() => db.supplierBalance(supplier.id)), 600);
-    expect(find.textContaining('إجمالي ما علينا للموردين: 600'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('acc_total'))).data,
+        'إجمالي ما علينا للموردين: 600');
 
     await tester.runAsync(db.close);
   });

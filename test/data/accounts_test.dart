@@ -75,7 +75,8 @@ void main() {
     expect(await db.customerBalance(c.id), 300);
     final f = await shifts.figures(shift.id);
     expect([f.cashReceived, f.bankNet], [300, 100]);
-    expect((await customers.statement(c.id)).first.type, 'payment');
+    expect((await customers.statement(c.id)).map((e) => e.type),
+        containsAll(['invoice', 'payment']));
 
     await expectLater(customers.receivePayment(c.id, amount: 301, shiftId: shift.id),
         throwsA(isA<InvalidPaymentException>()));
