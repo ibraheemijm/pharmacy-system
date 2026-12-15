@@ -30,9 +30,7 @@ void main() {
     await pumpApp(tester, db);
     await loginAs(tester, 'homi', '4821');
     await tapKey(tester, 'nav_accounts');
-    await tapKey(tester, 'acc_toggle'); // may land on customers first
     await settle(tester);
-    // make sure the suppliers segment is selected
     await tester.tap(find.text('الموردون'));
     await settle(tester);
 

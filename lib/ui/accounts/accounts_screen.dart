@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/app_providers.dart';
-import '../../data/repositories/customer_repository.dart';
 import '../../data/repositories/shift_repository.dart';
 import '../../data/repositories/supplier_repository.dart';
 import '../../domain/money.dart';
