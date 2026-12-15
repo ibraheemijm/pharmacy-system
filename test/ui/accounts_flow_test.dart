@@ -55,4 +55,29 @@ void main() {
 
     await tester.runAsync(db.close);
   });
+
+  testWidgets('owner adds a customer with a credit limit', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await seedUser(tester, db, username: 'homi', pin: '4821', role: roleOwner);
+    await pumpApp(tester, db);
+    await loginAs(tester, 'homi', '4821');
+    await tapKey(tester, 'nav_accounts');
+    await settle(tester);
+    expect(find.text('لا توجد حسابات'), findsOneWidget);
+
+    await tapKey(tester, 'acc_add');
+    await enterKey(tester, 'acc_new_name', 'أحمد');
+    await enterKey(tester, 'acc_new_phone', '٠٩١٢٣');
+    await enterKey(tester, 'acc_new_extra', '5000');
+    await tapKey(tester, 'acc_new_save');
+    await settle(tester);
+    await settle(tester);
+
+    expect(find.text('أحمد'), findsOneWidget);
+    final c = (await tester.runAsync(() => db.select(db.customers).getSingle()))!;
+    expect([c.name, c.phone, c.creditLimit], ['أحمد', '09123', 5000]);
+
+    await tester.runAsync(db.close);
+  });
 }
+

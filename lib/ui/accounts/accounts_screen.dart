@@ -7,6 +7,7 @@ import '../../data/repositories/supplier_repository.dart';
 import '../../domain/money.dart';
 import '../../domain/permissions.dart';
 import '../shift/shift_actions.dart' show showSnack;
+import 'party_dialogs.dart';
 
 /// A row of either list: name, phone, balance (what is owed).
 class _Row {
@@ -118,157 +119,59 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
   }
 
   Future<void> _pay(_Row r) async {
-    final amount = TextEditingController(text: r.balance.toString());
-    final note = TextEditingController();
-    String method = 'cash';
-    String? error;
-    await showDialog<void>(
+    await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: Text(_suppliers ? 'دفع للمورد ${r.name}' : 'تسديد من ${r.name}'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('الدين الحالي: ${formatAmount(r.balance)}'),
-              TextField(
-                key: const Key('acc_amount'),
-                controller: amount,
-                autofocus: true,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'المبلغ'),
-              ),
-              if (!_suppliers)
-                DropdownButtonFormField<String>(
-                  key: const Key('acc_method'),
-                  initialValue: method,
-                  decoration: const InputDecoration(labelText: 'طريقة الدفع'),
-                  items: const [
-                    DropdownMenuItem(value: 'cash', child: Text('نقد (للدرج)')),
-                    DropdownMenuItem(value: 'bank', child: Text('بنك / تحويل')),
-                  ],
-                  onChanged: (v) => setLocal(() => method = v ?? 'cash'),
-                ),
-              TextField(
-                key: const Key('acc_note'),
-                controller: note,
-                decoration: const InputDecoration(labelText: 'ملاحظة'),
-              ),
-              if (error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(error!,
-                      key: const Key('acc_error'),
-                      style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('إلغاء')),
-            FilledButton(
-              key: const Key('acc_confirm'),
-              onPressed: () async {
-                final v = parseAmount(amount.text);
-                if (v == null) {
-                  setLocal(() => error = 'مبلغ غير صحيح');
-                  return;
-                }
-                final userId = ref.read(sessionProvider)?.user.id;
-                try {
-                  if (_suppliers) {
-                    await ref.read(supplierRepositoryProvider).pay(r.id,
-                        amount: v, note: note.text, userId: userId);
-                  } else {
-                    final shift = await ref.read(currentShiftProvider.future);
-                    if (shift == null) {
-                      setLocal(() => error = 'افتح وردية أولاً');
-                      return;
-                    }
-                    await ref.read(customerRepositoryProvider).receivePayment(
-                          r.id,
-                          amount: v,
-                          shiftId: shift.id,
-                          method: method,
-                          note: note.text,
-                          userId: userId,
-                        );
-                    ref.invalidate(shiftFiguresProvider);
-                  }
-                  if (ctx.mounted) Navigator.of(ctx).pop();
-                } on InvalidPaymentException catch (e) {
-                  setLocal(() => error = e.message);
-                } on ShiftNotOpenException {
-                  setLocal(() => error = 'الوردية مغلقة');
-                }
-              },
-              child: const Text('تأكيد'),
-            ),
-          ],
-        ),
+      builder: (_) => PayDialog(
+        title: _suppliers ? 'دفع للمورد ${r.name}' : 'تسديد من ${r.name}',
+        balance: r.balance,
+        showMethod: !_suppliers,
+        onSubmit: (amount, method, note) async {
+          final userId = ref.read(sessionProvider)?.user.id;
+          try {
+            if (_suppliers) {
+              await ref.read(supplierRepositoryProvider).pay(r.id,
+                  amount: amount, note: note, userId: userId);
+            } else {
+              final shift = await ref.read(currentShiftProvider.future);
+              if (shift == null) return 'افتح وردية أولاً';
+              await ref.read(customerRepositoryProvider).receivePayment(
+                    r.id,
+                    amount: amount,
+                    shiftId: shift.id,
+                    method: method,
+                    note: note,
+                    userId: userId,
+                  );
+              ref.invalidate(shiftFiguresProvider);
+            }
+            return null;
+          } on InvalidPaymentException catch (e) {
+            return e.message;
+          } on ShiftNotOpenException {
+            return 'الوردية مغلقة';
+          }
+        },
       ),
     );
-    amount.dispose();
-    note.dispose();
     await _reload();
   }
 
   Future<void> _add() async {
-    final name = TextEditingController();
-    final phone = TextEditingController();
-    final extra = TextEditingController(); // credit limit (customer) / notes
-    final ok = await showDialog<bool>(
+    final p = await showDialog<NewParty>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(_suppliers ? 'مورد جديد' : 'عميل جديد'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              key: const Key('acc_new_name'),
-              controller: name,
-              autofocus: true,
-              decoration: const InputDecoration(labelText: 'الاسم *'),
-            ),
-            TextField(
-              key: const Key('acc_new_phone'),
-              controller: phone,
-              decoration: const InputDecoration(labelText: 'الهاتف'),
-            ),
-            TextField(
-              key: const Key('acc_new_extra'),
-              controller: extra,
-              keyboardType: _suppliers ? null : TextInputType.number,
-              decoration: InputDecoration(
-                  labelText: _suppliers ? 'ملاحظات' : 'حد الآجل (0 = بدون)'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('إلغاء')),
-          FilledButton(
-              key: const Key('acc_new_save'),
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('حفظ')),
-        ],
-      ),
+      builder: (_) => NewPartyDialog(supplier: _suppliers),
     );
-    final n = name.text, p = phone.text, x = extra.text;
-    name.dispose();
-    phone.dispose();
-    extra.dispose();
-    if (ok != true || n.trim().isEmpty) return;
+    if (p == null) return;
     final userId = ref.read(sessionProvider)?.user.id;
     if (_suppliers) {
-      await ref
-          .read(supplierRepositoryProvider)
-          .create(name: n, phone: p, notes: x, userId: userId);
+      await ref.read(supplierRepositoryProvider).create(
+          name: p.name, phone: p.phone, notes: p.extra, userId: userId);
     } else {
       await ref.read(customerRepositoryProvider).create(
-          name: n, phone: p, creditLimit: parseAmount(x) ?? 0, userId: userId);
+          name: p.name,
+          phone: p.phone,
+          creditLimit: parseAmount(p.extra) ?? 0,
+          userId: userId);
     }
     if (mounted) showSnack(context, 'تمت الإضافة');
     await _reload();

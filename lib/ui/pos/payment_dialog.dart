@@ -7,6 +7,7 @@ import '../../domain/invoice_math.dart';
 import '../../domain/money.dart';
 import '../../domain/payment_plan.dart';
 import '../../domain/permissions.dart';
+import '../accounts/party_dialogs.dart';
 import 'cart.dart';
 
 /// F8: discount, cash/bank split, optional customer and credit.
@@ -90,56 +91,15 @@ class _PaymentDialogState extends ConsumerState<PaymentDialog> {
   }
 
   Future<void> _newCustomer() async {
-    final name = TextEditingController();
-    final phone = TextEditingController();
-    final limit = TextEditingController();
-    final ok = await showDialog<bool>(
+    final p = await showDialog<NewParty>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('عميل جديد'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              key: const Key('newcust_name'),
-              controller: name,
-              decoration: const InputDecoration(labelText: 'الاسم *'),
-            ),
-            TextField(
-              key: const Key('newcust_phone'),
-              controller: phone,
-              decoration: const InputDecoration(labelText: 'الهاتف'),
-            ),
-            TextField(
-              key: const Key('newcust_limit'),
-              controller: limit,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'حد الآجل (0 = بدون)'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('إلغاء')),
-          FilledButton(
-              key: const Key('newcust_save'),
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('حفظ')),
-        ],
-      ),
+      builder: (_) => const NewPartyDialog(supplier: false),
     );
-    final n = name.text;
-    final ph = phone.text;
-    final lim = parseAmount(limit.text) ?? 0;
-    name.dispose();
-    phone.dispose();
-    limit.dispose();
-    if (ok != true || n.trim().isEmpty) return;
+    if (p == null) return;
     final c = await ref.read(customerRepositoryProvider).create(
-          name: n,
-          phone: ph,
-          creditLimit: lim,
+          name: p.name,
+          phone: p.phone,
+          creditLimit: parseAmount(p.extra) ?? 0,
           userId: ref.read(sessionProvider)?.user.id,
         );
     final info = await ref.read(customerRepositoryProvider).byId(c.id);
