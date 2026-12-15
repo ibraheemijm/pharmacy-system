@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/app_providers.dart';
 import '../../domain/permissions.dart';
+import '../accounts/accounts_screen.dart';
 import '../pos/cart.dart';
 import '../pos/pos_actions.dart';
 import '../pos/pos_providers.dart';
@@ -36,6 +37,9 @@ class HomeShell extends ConsumerWidget {
     if (tab == HomeTab.purchases && !canBuy) tab = HomeTab.shift;
     final canReturn = session?.can(Perm.saleReturn) ?? false;
     if (tab == HomeTab.returns && !canReturn) tab = HomeTab.shift;
+    final canAccounts = (session?.can(Perm.customerManage) ?? false) ||
+        (session?.can(Perm.supplierManage) ?? false);
+    if (tab == HomeTab.accounts && !canAccounts) tab = HomeTab.shift;
     final canSettings = session?.can(Perm.settingsManage) ?? false;
     if (tab == HomeTab.settings && !canSettings) tab = HomeTab.shift;
 
@@ -158,6 +162,15 @@ class HomeShell extends ConsumerWidget {
                               .read(homeTabProvider.notifier)
                               .select(HomeTab.products),
                         ),
+                      if (canAccounts)
+                        ListTile(
+                          key: const Key('nav_accounts'),
+                          selected: tab == HomeTab.accounts,
+                          title: const Text('الحسابات'),
+                          onTap: () => ref
+                              .read(homeTabProvider.notifier)
+                              .select(HomeTab.accounts),
+                        ),
                       if (canSettings)
                         ListTile(
                           key: const Key('nav_settings'),
@@ -196,6 +209,7 @@ class HomeShell extends ConsumerWidget {
                     HomeTab.products => const ProductsScreen(),
                     HomeTab.purchases => const PurchaseScreen(),
                     HomeTab.returns => const ReturnsScreen(),
+                    HomeTab.accounts => const AccountsScreen(),
                     HomeTab.settings => const SettingsScreen(),
                   },
                 ),
