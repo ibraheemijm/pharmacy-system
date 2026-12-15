@@ -1,0 +1,38 @@
+# Manual: renders the sample receipt PDFs and reports what poppler sees
+# (page size, extracted text, share of non-white pixels). Used to debug blank prints.
+name: Receipt diagnostic
+on: workflow_dispatch
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: dart run build_runner build --delete-conflicting-outputs
+      - run: flutter test tool/receipt_dump_test.dart
+      - name: Inspect PDFs
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils >/dev/null
+          pip install pillow >/dev/null
+          for f in build/receipts/*.pdf; do
+            echo "=== $f"
+            ls -l "$f"
+            pdfinfo "$f" | grep -E "Pages|Page size"
+            grep -a -o "MediaBox *\[[^]]*\]" "$f" | head -2
+            echo "--- text"
+            pdftotext -layout "$f" - | head -30
+            pdftoppm -r 100 -png -f 1 -l 1 "$f" "${f%.pdf}"
+          done
+          python3 - <<'PY'
+          import glob
+          from PIL import Image
+          for p in sorted(glob.glob('build/receipts/*.png')):
+              im = Image.open(p).convert('L')
+              px = im.getdata()
+              dark = sum(1 for v in px if v < 128)
+              print(p, im.size, 'dark pixels:', dark, f'{100*dark/len(px):.2f}%')
+          PY
