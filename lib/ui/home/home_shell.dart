@@ -15,6 +15,7 @@ import '../settings/settings_screen.dart';
 import '../shift/shift_actions.dart';
 import '../shift/shift_panel.dart';
 import '../shortcuts/app_shortcuts.dart';
+import '../stock/stock_count_screen.dart';
 import 'home_tab.dart';
 
 /// Signed-in shell: side navigation, the active tab, and the global keyboard
@@ -40,6 +41,8 @@ class HomeShell extends ConsumerWidget {
     final canAccounts = (session?.can(Perm.customerManage) ?? false) ||
         (session?.can(Perm.supplierManage) ?? false);
     if (tab == HomeTab.accounts && !canAccounts) tab = HomeTab.shift;
+    final canCount = session?.can(Perm.stockCount) ?? false;
+    if (tab == HomeTab.stockCount && !canCount) tab = HomeTab.shift;
     final canSettings = session?.can(Perm.settingsManage) ?? false;
     if (tab == HomeTab.settings && !canSettings) tab = HomeTab.shift;
 
@@ -198,6 +201,15 @@ class HomeShell extends ConsumerWidget {
                               .read(homeTabProvider.notifier)
                               .select(HomeTab.purchases),
                         ),
+                      if (canCount)
+                        ListTile(
+                          key: const Key('nav_count'),
+                          selected: tab == HomeTab.stockCount,
+                          title: const Text('الجرد'),
+                          onTap: () => ref
+                              .read(homeTabProvider.notifier)
+                              .select(HomeTab.stockCount),
+                        ),
                     ],
                   ),
                 ),
@@ -210,6 +222,7 @@ class HomeShell extends ConsumerWidget {
                     HomeTab.purchases => const PurchaseScreen(),
                     HomeTab.returns => const ReturnsScreen(),
                     HomeTab.accounts => const AccountsScreen(),
+                    HomeTab.stockCount => const StockCountScreen(),
                     HomeTab.settings => const SettingsScreen(),
                   },
                 ),

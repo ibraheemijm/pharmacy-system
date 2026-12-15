@@ -43,6 +43,8 @@ class AppSettings extends Table {
     Batches,
     PurchaseItems,
     StockMovements,
+    StockCounts,
+    StockCountItems,
     Shifts,
     Invoices,
     InvoiceItems,
@@ -66,7 +68,7 @@ class AppDatabase extends _$AppDatabase {
       AppDatabase(driftDatabase(name: 'pharmacy_system'));
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -152,6 +154,11 @@ class AppDatabase extends _$AppDatabase {
             } else if (!cols.any((c) => c.read<String>('name') == 'held_payload')) {
               await m.addColumn(invoices, invoices.heldPayload);
             }
+          }
+          if (from < 7) {
+            // P5-04: stock count worksheets (createTable is IF NOT EXISTS).
+            await m.createTable(stockCounts);
+            await m.createTable(stockCountItems);
           }
         },
         beforeOpen: (details) async {

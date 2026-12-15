@@ -9,7 +9,7 @@ void main() {
   tearDown(() => db.close());
 
   test('schema version is 6', () {
-    expect(db.schemaVersion, 6);
+    expect(db.schemaVersion, 7);
   });
 
   test('can write and read a setting', () async {

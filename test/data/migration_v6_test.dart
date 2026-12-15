@@ -34,6 +34,6 @@ CREATE TABLE invoices (
     final rows = await db.select(db.invoices).get();
     expect(rows.single.invoiceNumber, 'INV-1');
     expect(rows.single.heldPayload, isNull);
-    expect(db.schemaVersion, 6);
+    expect(db.schemaVersion, greaterThanOrEqualTo(6));
   });
 }
