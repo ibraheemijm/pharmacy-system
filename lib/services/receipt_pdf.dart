@@ -71,7 +71,9 @@ Future<Uint8List> buildReceiptPdf(
         )
       : body;
   doc.addPage(pw.Page(
-    pageFormat: isSheet ? target.copyWith(marginAll: 10 * PdfPageFormat.mm) : rollFormat,
+    pageFormat: isSheet
+        ? PdfPageFormat(target.width, target.height, marginAll: 10 * PdfPageFormat.mm)
+        : rollFormat,
     textDirection: pw.TextDirection.rtl,
     build: (_) => wrap(pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
