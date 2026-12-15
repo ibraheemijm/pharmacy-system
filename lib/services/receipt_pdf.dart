@@ -28,13 +28,19 @@ Future<Uint8List> buildReceiptPdf(
   ReceiptData r,
   ReceiptPaper paper, {
   Uint8List? fontBytes,
+  PdfPageFormat? target,
 }) async {
   final bytes = fontBytes ??
       (await rootBundle.load('assets/fonts/NotoNaskhArabic.ttf'))
           .buffer
           .asUint8List();
   final font = pw.Font.ttf(ByteData.sublistView(bytes));
-  final small = paper == ReceiptPaper.mm58;
+  // `target` is the paper chosen in the print dialog (D-034). A roll narrower
+  // than 100 mm is used as is; a sheet (A4...) gets the receipt at its real
+  // width in the top centre, so it is never stretched to the sheet.
+  final isSheet = target != null && target.width > 100 * PdfPageFormat.mm;
+  final pageWidth = (target != null && !isSheet) ? target.width : paper.widthMm * PdfPageFormat.mm;
+  final small = pageWidth < 70 * PdfPageFormat.mm;
   final base = pw.TextStyle(font: font, fontSize: small ? 8 : 9.5);
   final bold = base.copyWith(fontWeight: pw.FontWeight.bold);
   final big = base.copyWith(fontSize: small ? 11 : 13, fontWeight: pw.FontWeight.bold);
@@ -55,10 +61,19 @@ Future<Uint8List> buildReceiptPdf(
   final rule = pw.Divider(thickness: 0.5, height: 6);
 
   final doc = pw.Document();
+  final margin = 3 * PdfPageFormat.mm;
+  final rollFormat = PdfPageFormat(pageWidth, double.infinity, marginAll: margin);
+  pw.Widget wrap(pw.Widget body) => isSheet
+      ? pw.Align(
+          alignment: pw.Alignment.topCenter,
+          child: pw.SizedBox(
+              width: paper.widthMm * PdfPageFormat.mm - 2 * margin, child: body),
+        )
+      : body;
   doc.addPage(pw.Page(
-    pageFormat: receiptPageFormat(paper),
+    pageFormat: isSheet ? target.copyWith(marginAll: 10 * PdfPageFormat.mm) : rollFormat,
     textDirection: pw.TextDirection.rtl,
-    build: (_) => pw.Column(
+    build: (_) => wrap(pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
         center(r.pharmacyName, big),
@@ -92,7 +107,7 @@ Future<Uint8List> buildReceiptPdf(
             ? 'شكراً لزيارتكم'
             : r.footer!),
       ],
-    ),
+    )),
   ));
   return doc.save();
 }

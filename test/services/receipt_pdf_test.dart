@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf/pdf.dart';
 import 'package:pharmacy_system/domain/receipt.dart';
 import 'package:pharmacy_system/services/receipt_pdf.dart';
 
@@ -36,6 +37,20 @@ void main() {
       expect(f.width, closeTo(receiptPageFormat(paper).width, 0.5));
     });
   }
+
+  test('adapts to the paper chosen in the print dialog', () async {
+    final font = File('assets/fonts/NotoNaskhArabic.ttf').readAsBytesSync();
+    final roll72 = PdfPageFormat(72 * PdfPageFormat.mm, 200 * PdfPageFormat.mm);
+    final b1 = await buildReceiptPdf(data, ReceiptPaper.mm80,
+        fontBytes: font, target: roll72);
+    expect(receiptFormatFromPdf(b1, ReceiptPaper.mm80).width,
+        closeTo(roll72.width, 0.5));
+    final b2 = await buildReceiptPdf(data, ReceiptPaper.mm80,
+        fontBytes: font, target: PdfPageFormat.a4);
+    final f = receiptFormatFromPdf(b2, ReceiptPaper.mm80);
+    expect(f.width, closeTo(PdfPageFormat.a4.width, 0.5));
+    expect(f.height, closeTo(PdfPageFormat.a4.height, 0.5));
+  });
 
   test('page width follows the paper', () {
     expect(receiptPageFormat(ReceiptPaper.mm80).width,

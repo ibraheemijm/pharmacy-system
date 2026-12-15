@@ -21,6 +21,11 @@
 
 ---
 
+### 2026-12-15 — إصلاح مقاس الطباعة (P4-09)
+- ما تم: المستخدم أبلغ أن الإيصال يخرج لكن مقاسه لا يتناسب مع الورقة. `buildReceiptPdf` يقبل `target` (الورقة المختارة)، و`printReceipt` يعيد بناء الـPDF في `onLayout` مع `usePrinterSettings`. D-034.
+- الملفات: lib/services/{receipt_pdf,receipt_printer}.dart, test/services/receipt_pdf_test.dart
+- Commit: (يُحدَّث)
+
 ### 2026-12-15 — إصلاح P4-09 (إيصال مطبوع فارغ)
 - ما تم: أضفت workflow تشخيصي يدوي `receipt-diagnostic.yml` + `tool/receipt_dump_test.dart` (يولّد PDF ويفحصه بـ poppler: نص، حجم، بكسلات). الملف سليم. غيّرت الطباعة لتمرير الارتفاع الفعلي (`receiptFormatFromPdf`) بدل `infinity`.
 - الملفات: lib/services/{receipt_pdf,receipt_printer}.dart, test/services/receipt_pdf_test.dart, tool/receipt_dump_test.dart, .github/workflows/receipt-diagnostic.yml
