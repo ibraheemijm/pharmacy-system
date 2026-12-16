@@ -16,6 +16,7 @@ import '../shift/shift_actions.dart';
 import '../shift/shift_panel.dart';
 import '../shortcuts/app_shortcuts.dart';
 import '../stock/expired_screen.dart';
+import '../stock/shortages_screen.dart';
 import '../stock/stock_count_screen.dart';
 import 'home_tab.dart';
 
@@ -37,6 +38,7 @@ class HomeShell extends ConsumerWidget {
     if (tab == HomeTab.products && !canManage) tab = HomeTab.shift;
     final canBuy = session?.can(Perm.purchaseManage) ?? false;
     if (tab == HomeTab.purchases && !canBuy) tab = HomeTab.shift;
+    if (tab == HomeTab.shortages && !canBuy) tab = HomeTab.shift;
     final canReturn = session?.can(Perm.saleReturn) ?? false;
     if (tab == HomeTab.returns && !canReturn) tab = HomeTab.shift;
     final canAccounts = (session?.can(Perm.customerManage) ?? false) ||
@@ -222,6 +224,15 @@ class HomeShell extends ConsumerWidget {
                               .read(homeTabProvider.notifier)
                               .select(HomeTab.expired),
                         ),
+                      if (canBuy)
+                        ListTile(
+                          key: const Key('nav_shortages'),
+                          selected: tab == HomeTab.shortages,
+                          title: const Text('النواقص'),
+                          onTap: () => ref
+                              .read(homeTabProvider.notifier)
+                              .select(HomeTab.shortages),
+                        ),
                     ],
                   ),
                 ),
@@ -236,6 +247,7 @@ class HomeShell extends ConsumerWidget {
                     HomeTab.accounts => const AccountsScreen(),
                     HomeTab.stockCount => const StockCountScreen(),
                     HomeTab.expired => const ExpiredScreen(),
+                    HomeTab.shortages => const ShortagesScreen(),
                     HomeTab.settings => const SettingsScreen(),
                   },
                 ),
