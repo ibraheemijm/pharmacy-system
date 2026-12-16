@@ -77,7 +77,7 @@ void main() {
     final repo = at(DateTime.utc(2026, 12, 20));
     await expectLater(
         repo.writeOff([batchId]), throwsA(isA<NotExpiredException>()));
-    await expectLater(repo.writeOff([]), throwsArgumentError);
+    expect(() => repo.writeOff([]), throwsArgumentError);
     expect(await db.batchStock(batchId), 100);
   });
 }
