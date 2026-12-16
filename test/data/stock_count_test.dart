@@ -66,7 +66,7 @@ void main() {
     expect(line.diff, -10);
     expect(line.diffValue, -50);
 
-    final s = await repo.approve(c.id, userId: 'u1');
+    final s = await repo.approve(c.id);
     expect(s.shortageValue, 50);
     expect(s.surplusValue, 0);
     final m = (await countMoves()).single;
