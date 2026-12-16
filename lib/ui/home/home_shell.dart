@@ -142,7 +142,7 @@ class HomeShell extends ConsumerWidget {
                 SizedBox(
                   key: const Key('home_nav'),
                   width: 170,
-                  child: Column(
+                  child: ListView(
                     children: [
                       if (canSell)
                         ListTile(
