@@ -15,6 +15,7 @@ import '../settings/settings_screen.dart';
 import '../shift/shift_actions.dart';
 import '../shift/shift_panel.dart';
 import '../shortcuts/app_shortcuts.dart';
+import '../stock/expired_screen.dart';
 import '../stock/stock_count_screen.dart';
 import 'home_tab.dart';
 
@@ -43,6 +44,8 @@ class HomeShell extends ConsumerWidget {
     if (tab == HomeTab.accounts && !canAccounts) tab = HomeTab.shift;
     final canCount = session?.can(Perm.stockCount) ?? false;
     if (tab == HomeTab.stockCount && !canCount) tab = HomeTab.shift;
+    final canExpire = session?.can(Perm.stockAdjust) ?? false;
+    if (tab == HomeTab.expired && !canExpire) tab = HomeTab.shift;
     final canSettings = session?.can(Perm.settingsManage) ?? false;
     if (tab == HomeTab.settings && !canSettings) tab = HomeTab.shift;
 
@@ -210,6 +213,15 @@ class HomeShell extends ConsumerWidget {
                               .read(homeTabProvider.notifier)
                               .select(HomeTab.stockCount),
                         ),
+                      if (canExpire)
+                        ListTile(
+                          key: const Key('nav_expired'),
+                          selected: tab == HomeTab.expired,
+                          title: const Text('المنتهية'),
+                          onTap: () => ref
+                              .read(homeTabProvider.notifier)
+                              .select(HomeTab.expired),
+                        ),
                     ],
                   ),
                 ),
@@ -223,6 +235,7 @@ class HomeShell extends ConsumerWidget {
                     HomeTab.returns => const ReturnsScreen(),
                     HomeTab.accounts => const AccountsScreen(),
                     HomeTab.stockCount => const StockCountScreen(),
+                    HomeTab.expired => const ExpiredScreen(),
                     HomeTab.settings => const SettingsScreen(),
                   },
                 ),

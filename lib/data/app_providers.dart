@@ -5,6 +5,7 @@ import 'db/app_database.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/customer_repository.dart';
 import 'repositories/expense_repository.dart';
+import 'repositories/expiry_writeoff_repository.dart';
 import 'repositories/product_repository.dart';
 import 'repositories/sale_repository.dart';
 import 'repositories/purchase_repository.dart';
@@ -91,4 +92,8 @@ final supplierRepositoryProvider = Provider<SupplierRepository>(
 
 final stockCountRepositoryProvider = Provider<StockCountRepository>(
   (ref) => StockCountRepository(ref.watch(databaseProvider)),
+);
+
+final expiryWriteoffRepositoryProvider = Provider<ExpiryWriteoffRepository>(
+  (ref) => ExpiryWriteoffRepository(ref.watch(databaseProvider)),
 );
