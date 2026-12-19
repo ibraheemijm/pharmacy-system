@@ -53,7 +53,7 @@ void verifyDbKey(File file, String key) {
     applyDbKey(raw, key);
     raw.select('SELECT count(*) FROM sqlite_master;');
   } finally {
-    raw.dispose();
+    raw.close();
   }
 }
 
@@ -69,7 +69,7 @@ void encryptPlainInPlace(File file, String key) {
       raw.execute('PRAGMA wal_checkpoint(TRUNCATE);');
       raw.execute("PRAGMA rekey = '$key';");
     } finally {
-      raw.dispose();
+      raw.close();
     }
     if (isPlainSqlite(file)) {
       throw StateError('database is still plain after rekey');

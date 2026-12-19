@@ -90,7 +90,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               const SizedBox(height: 12),
               SelectableText(
-                key == null ? 'تعذّر قراءة المفتاح من هذا الجهاز' : key,
+                key ?? 'تعذّر قراءة المفتاح من هذا الجهاز',
                 key: const Key('recovery_key'),
                 textDirection: TextDirection.ltr,
               ),
