@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:drift/drift.dart' show Variable;
 import 'package:path/path.dart' as p;
 
 import '../data/db/app_database.dart';
