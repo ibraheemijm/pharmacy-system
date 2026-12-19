@@ -5,6 +5,7 @@ import '../../data/app_providers.dart';
 import '../../data/repositories/product_repository.dart';
 import '../../domain/units.dart';
 import '../pos/pos_providers.dart';
+import 'import_dialog.dart';
 import 'product_form_dialog.dart';
 import 'products_providers.dart';
 
@@ -74,6 +75,15 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                 ),
               ),
               const SizedBox(width: 12),
+              OutlinedButton(
+                key: const Key('import_products_button'),
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => const ImportProductsDialog(),
+                ),
+                child: const Text('استيراد CSV'),
+              ),
+              const SizedBox(width: 8),
               FilledButton(
                 key: const Key('add_product_button'),
                 onPressed: () => _openForm(),
