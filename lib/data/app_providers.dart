@@ -1,7 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import 'auth/session.dart';
 import 'db/app_database.dart';
+import '../services/backup_service.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/customer_repository.dart';
 import 'repositories/expense_repository.dart';
@@ -110,3 +115,14 @@ final productImportRepositoryProvider = Provider<ProductImportRepository>(
     ref.watch(productRepositoryProvider),
   ),
 );
+
+/// Local backups; folder = setting `backup_dir` or `<Documents>/PharmacyBackups`.
+final backupServiceProvider = Provider<BackupService>((ref) {
+  final settings = ref.watch(settingsRepositoryProvider);
+  return BackupService(ref.watch(databaseProvider), settings, () async {
+    final custom = (await settings.get(SettingKeys.backupDir))?.trim();
+    if (custom != null && custom.isNotEmpty) return Directory(custom);
+    final docs = await getApplicationDocumentsDirectory();
+    return Directory(p.join(docs.path, 'PharmacyBackups'));
+  });
+});

@@ -9,6 +9,9 @@ abstract final class SettingKeys {
   static const receiptFooter = 'receipt_footer';
   static const receiptPaper = 'receipt_paper'; // '58' | '80'
   static const autoPrint = 'auto_print'; // '1' | '0'
+  static const lastBackupAt = 'last_backup_at'; // ISO-8601, local time
+  static const lastBackupError = 'last_backup_error'; // '' when fine
+  static const backupDir = 'backup_dir'; // optional custom folder
 }
 
 class SettingsRepository {

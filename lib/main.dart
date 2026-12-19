@@ -1,10 +1,24 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'data/app_providers.dart';
 import 'ui/auth/auth_gate.dart';
 import 'ui/theme/app_theme.dart';
 
-void main() => runApp(const ProviderScope(child: PharmacyApp()));
+void main() {
+  final container = ProviderContainer();
+  runApp(UncontrolledProviderScope(
+    container: container,
+    child: const PharmacyApp(),
+  ));
+  // Daily local backup (D-011): once at start, then re-checked every 6 hours
+  // so a PC that stays on overnight still backs up each day.
+  void tick() => unawaited(container.read(backupServiceProvider).backupIfDue());
+  tick();
+  Timer.periodic(const Duration(hours: 6), (_) => tick());
+}
 
 class PharmacyApp extends StatelessWidget {
   const PharmacyApp({super.key});

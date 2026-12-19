@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/app_providers.dart';
 import '../../data/repositories/settings_repository.dart';
+import '../../services/backup_service.dart';
 import '../shift/shift_actions.dart' show showSnack;
 
 /// Pharmacy name and receipt options (P4-09).
@@ -20,6 +21,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   String _paper = '80';
   bool _auto = false;
   bool _loaded = false;
+  String _backupInfo = '';
+  bool _backingUp = false;
 
   @override
   void initState() {
@@ -38,6 +41,38 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _auto = s[SettingKeys.autoPrint] == '1';
       _loaded = true;
     });
+    await _refreshBackupInfo();
+  }
+
+  Future<void> _refreshBackupInfo() async {
+    final svc = ref.read(backupServiceProvider);
+    final last = await svc.lastBackupAt();
+    final err = await ref
+        .read(settingsRepositoryProvider)
+        .get(SettingKeys.lastBackupError);
+    if (!mounted) return;
+    setState(() {
+      _backupInfo = [
+        last == null ? 'لم تُؤخذ نسخة بعد' : 'آخر نسخة: ${_fmt(last)}',
+        if (err != null && err.isNotEmpty) 'فشلت آخر محاولة: $err',
+      ].join('\n');
+    });
+  }
+
+  static String _fmt(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')} '
+      '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+  Future<void> _backupNow() async {
+    setState(() => _backingUp = true);
+    try {
+      final BackupResult r = await ref.read(backupServiceProvider).backupNow();
+      if (mounted) showSnack(context, 'تم النسخ إلى ${r.path}');
+    } on Object catch (e) {
+      if (mounted) showSnack(context, 'فشل النسخ: $e');
+    }
+    await _refreshBackupInfo();
+    if (mounted) setState(() => _backingUp = false);
   }
 
   @override
@@ -110,6 +145,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 key: const Key('set_save'),
                 onPressed: _save,
                 child: const Text('حفظ'),
+              ),
+            ),
+            const Divider(height: 32),
+            Text('النسخ الاحتياطي', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 4),
+            const Text(
+              'تؤخذ نسخة تلقائية مرة كل يوم وتُحفظ آخر 14 نسخة في مجلد '
+              'Documents/PharmacyBackups. انسخ هذا المجلد دورياً إلى قرص خارجي.',
+            ),
+            const SizedBox(height: 8),
+            Text(_backupInfo, key: const Key('backup_info')),
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton(
+                key: const Key('backup_now'),
+                onPressed: _backingUp ? null : _backupNow,
+                child: const Text('نسخ احتياطي الآن'),
               ),
             ),
           ],
