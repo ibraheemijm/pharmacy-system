@@ -9,7 +9,7 @@ import 'test_helpers.dart';
 
 Future<void> setMarkInFuture(WidgetTester tester, AppDatabase db) =>
     tester.runAsync(() => SettingsRepository(db).set('clock_last_seen',
-        DateTime.now().add(const Duration(hours: 3)).toIso8601String()))!;
+        DateTime.now().add(const Duration(hours: 3)).toIso8601String()));
 
 void main() {
   testWidgets('cashier sees the warning, cannot open a shift, no override',

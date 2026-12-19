@@ -8,7 +8,7 @@ import '../../services/receipt_printer.dart';
 import '../../data/repositories/product_repository.dart';
 import '../../data/repositories/sale_repository.dart';
 import '../../data/repositories/shift_repository.dart';
-import '../shift/shift_actions.dart' show showSnack;
+import '../shift/shift_actions.dart' show clockOkOrWarn, showSnack;
 import '../../domain/invoice_math.dart';
 import '../../domain/money.dart';
 import '../../domain/payment_plan.dart';
