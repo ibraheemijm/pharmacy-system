@@ -6,10 +6,12 @@ import 'package:path_provider/path_provider.dart';
 
 import 'auth/session.dart';
 import 'db/app_database.dart';
+import '../domain/clock_guard.dart';
 import '../services/backup_service.dart';
 import '../services/db_key_store.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/customer_repository.dart';
+import 'repositories/clock_guard_repository.dart';
 import 'repositories/expense_repository.dart';
 import 'repositories/expiry_writeoff_repository.dart';
 import 'repositories/product_import_repository.dart';
@@ -132,3 +134,15 @@ final backupServiceProvider = Provider<BackupService>((ref) {
     keyProvider: () => DbKeyStore().read(),
   );
 });
+
+final clockGuardRepositoryProvider = Provider<ClockGuardRepository>(
+  (ref) => ClockGuardRepository(
+    ref.watch(databaseProvider),
+    ref.watch(settingsRepositoryProvider),
+  ),
+);
+
+/// Current clock verdict; invalidated by the periodic check in main().
+final clockStatusProvider = FutureProvider.autoDispose<ClockCheck>(
+  (ref) => ref.watch(clockGuardRepositoryProvider).check(),
+);

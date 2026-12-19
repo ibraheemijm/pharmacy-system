@@ -28,11 +28,24 @@ void showSnack(
   ));
 }
 
+/// False (with a message) when the device clock looks set back (D-042).
+/// Sales and shift opening wait for the owner to confirm the clock.
+Future<bool> clockOkOrWarn(BuildContext context, WidgetRef ref) async {
+  final c = await ref.read(clockGuardRepositoryProvider).check();
+  if (!c.suspicious) return true;
+  if (context.mounted) {
+    showSnack(context, 'ساعة الجهاز متأخرة عن آخر نشاط: اطلب من المالك تأكيد الوقت');
+  }
+  return false;
+}
+
 Future<void> openShiftFlow(
   BuildContext context,
   WidgetRef ref,
   Session session,
 ) async {
+  if (!await clockOkOrWarn(context, ref)) return;
+  if (!context.mounted) return;
   final cash = await showDialog<int>(
     context: context,
     builder: (_) => const OpenShiftDialog(),

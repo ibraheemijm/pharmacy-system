@@ -15,6 +15,7 @@ import '../settings/settings_screen.dart';
 import '../shift/shift_actions.dart';
 import '../shift/shift_panel.dart';
 import '../shortcuts/app_shortcuts.dart';
+import 'clock_banner.dart';
 import '../stock/expired_screen.dart';
 import '../stock/shortages_screen.dart';
 import '../stock/stock_count_screen.dart';
@@ -137,7 +138,11 @@ class HomeShell extends ConsumerWidget {
                 ),
               ],
             ),
-            body: Row(
+            body: Column(
+              children: [
+                const ClockBanner(),
+                Expanded(
+                  child: Row(
               children: [
                 SizedBox(
                   key: const Key('home_nav'),
@@ -250,6 +255,9 @@ class HomeShell extends ConsumerWidget {
                     HomeTab.shortages => const ShortagesScreen(),
                     HomeTab.settings => const SettingsScreen(),
                   },
+                ),
+              ],
+            ),
                 ),
               ],
             ),

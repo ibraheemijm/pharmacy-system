@@ -18,6 +18,19 @@ void main() {
   void tick() => unawaited(container.read(backupServiceProvider).backupIfDue());
   tick();
   Timer.periodic(const Duration(hours: 6), (_) => tick());
+  // Clock guard (D-042): advance the high-water mark every minute and refresh
+  // the warning banner.
+  Future<void> clockTick() async {
+    try {
+      await container.read(clockGuardRepositoryProvider).touch();
+    } on Object {
+      // the guard must never crash the app
+    }
+    container.invalidate(clockStatusProvider);
+  }
+
+  unawaited(clockTick());
+  Timer.periodic(const Duration(minutes: 1), (_) => unawaited(clockTick()));
 }
 
 class PharmacyApp extends StatelessWidget {

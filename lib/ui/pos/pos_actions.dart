@@ -171,6 +171,8 @@ Future<void> payFlow(
   WidgetRef ref, {
   bool quick = false,
 }) async {
+  if (!await clockOkOrWarn(context, ref)) return;
+  if (!context.mounted) return;
   final shift = await ref.read(currentShiftProvider.future);
   if (!context.mounted) return;
   if (shift == null) {
