@@ -6,6 +6,7 @@ import '../../data/repositories/product_repository.dart';
 import '../../domain/units.dart';
 import '../pos/pos_providers.dart';
 import 'import_dialog.dart';
+import 'label_dialog.dart';
 import 'product_form_dialog.dart';
 import 'products_providers.dart';
 
@@ -35,6 +36,15 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
       ref.invalidate(productsListProvider);
       ref.invalidate(posSearchProvider);
     }
+  }
+
+  Future<void> _openLabels(String productId) async {
+    final details = await ref.read(productRepositoryProvider).details(productId);
+    if (details == null || !mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => LabelDialog(details: details),
+    );
   }
 
   String _subtitle(ProductHit hit) {
@@ -107,8 +117,18 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                             key: Key('product_row_${h.product.id}'),
                             title: Text(h.product.name),
                             subtitle: Text(_subtitle(h)),
-                            trailing:
-                                h.product.isActive ? null : const Text('غير فعال'),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (!h.product.isActive) const Text('غير فعال'),
+                                IconButton(
+                                  key: Key('label_${h.product.id}'),
+                                  tooltip: 'ملصق باركود',
+                                  icon: const Icon(Icons.qr_code_2),
+                                  onPressed: () => _openLabels(h.product.id),
+                                ),
+                              ],
+                            ),
                             onTap: () => _openForm(productId: h.product.id),
                           );
                         },
