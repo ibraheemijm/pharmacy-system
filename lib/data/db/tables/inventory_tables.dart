@@ -85,6 +85,7 @@ class StockCounts extends Table with BaseColumns {
   TextColumn get status => text().withDefault(const Constant('open'))();
   TextColumn get note => text().nullable()();
   DateTimeColumn get approvedAt => dateTime().nullable()();
+  @ReferenceName('approvedStockCounts')
   TextColumn get approvedBy => text().nullable().references(Users, #id)();
   TextColumn get createdBy => text().nullable().references(Users, #id)();
 }
