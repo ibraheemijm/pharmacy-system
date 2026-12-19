@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../data/db/app_database.dart';
+import '../data/db/encryption.dart';
 import '../data/repositories/settings_repository.dart';
 
 class BackupResult {
@@ -25,12 +26,17 @@ class BackupService {
     this._dir, {
     DateTime Function()? clock,
     this.keep = 14,
-  }) : _clock = clock ?? DateTime.now;
+    Future<String?> Function()? keyProvider,
+  })  : _clock = clock ?? DateTime.now,
+        _key = keyProvider;
 
   final AppDatabase _db;
   final SettingsRepository _settings;
   final Future<Directory> Function() _dir;
   final DateTime Function() _clock;
+
+  /// Database key; when given, backups are guaranteed to be encrypted with it.
+  final Future<String?> Function()? _key;
 
   /// How many backups to keep (D-011: 14).
   final int keep;
@@ -61,6 +67,11 @@ class BackupService {
       return BackupResult(target, File(target).lengthSync(), now);
     }
     await _db.customStatement('VACUUM INTO ?', [tmp]);
+    final key = await _key?.call();
+    if (key != null && isPlainSqlite(File(tmp))) {
+      // VACUUM INTO may write an unencrypted copy: never leave one behind.
+      encryptPlainInPlace(File(tmp), key);
+    }
     await File(tmp).rename(target);
     await _settings.set(SettingKeys.lastBackupAt, now.toIso8601String());
     await _rotate(dir);

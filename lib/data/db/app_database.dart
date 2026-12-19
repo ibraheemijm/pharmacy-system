@@ -1,7 +1,13 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart';
-import 'package:drift_flutter/drift_flutter.dart';
+import 'package:drift/native.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../../domain/search_text.dart';
+import '../../services/db_key_store.dart';
+import 'encryption.dart';
 import 'tables/auth_tables.dart';
 import 'tables/base_columns.dart';
 import 'tables/catalog_tables.dart';
@@ -64,8 +70,27 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   /// Production database file in the app documents folder.
-  factory AppDatabase.open() =>
-      AppDatabase(driftDatabase(name: 'pharmacy_system'));
+  ///
+  /// Encrypted with a key kept in the OS secure storage (D-041). A database
+  /// created before P6-02 is encrypted in place on first start.
+  factory AppDatabase.open() => AppDatabase(LazyDatabase(() async {
+        final dir = await getApplicationDocumentsDirectory();
+        // Same location drift_flutter used before: <Documents>/pharmacy_system.sqlite
+        final file = File(p.join(dir.path, 'pharmacy_system.sqlite'));
+        final keys = DbKeyStore();
+        final String key;
+        if (file.existsSync() && !isPlainSqlite(file)) {
+          // Encrypted already: a missing key must never be replaced silently.
+          key = await keys.read() ?? (throw DbKeyMissingException());
+        } else {
+          key = await keys.readOrCreate();
+          prepareEncryptedFile(file, key);
+        }
+        return NativeDatabase.createInBackground(
+          file,
+          setup: (raw) => applyDbKey(raw, key),
+        );
+      }));
 
   @override
   int get schemaVersion => 7;

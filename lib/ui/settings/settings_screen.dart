@@ -1,9 +1,11 @@
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/app_providers.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../services/backup_service.dart';
+import '../../services/db_key_store.dart';
 import '../shift/shift_actions.dart' show showSnack;
 
 /// Pharmacy name and receipt options (P4-09).
@@ -62,6 +64,53 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   static String _fmt(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')} '
       '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+  Future<void> _showRecoveryKey() async {
+    String? key;
+    try {
+      key = await DbKeyStore().read();
+    } on Object {
+      key = null;
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('مفتاح استعادة التشفير'),
+        content: SizedBox(
+          width: 460,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'قاعدة البيانات والنسخ الاحتياطية مشفّرة بهذا المفتاح. بدونه لا يمكن '
+                'استعادة أي نسخة على جهاز آخر أو بعد إعادة تثبيت ويندوز. '
+                'احفظه في مكان آمن خارج هذا الجهاز ولا تشاركه مع أحد.',
+              ),
+              const SizedBox(height: 12),
+              SelectableText(
+                key == null ? 'تعذّر قراءة المفتاح من هذا الجهاز' : key,
+                key: const Key('recovery_key'),
+                textDirection: TextDirection.ltr,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          if (key != null)
+            TextButton(
+              onPressed: () => Clipboard.setData(ClipboardData(text: key!)),
+              child: const Text('نسخ'),
+            ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إغلاق'),
+          ),
+        ],
+      ),
+    );
+  }
 
   Future<void> _backupNow() async {
     setState(() => _backingUp = true);
@@ -151,8 +200,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             Text('النسخ الاحتياطي', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 4),
             const Text(
-              'تؤخذ نسخة تلقائية مرة كل يوم وتُحفظ آخر 14 نسخة في مجلد '
-              'Documents/PharmacyBackups. انسخ هذا المجلد دورياً إلى قرص خارجي.',
+              'تؤخذ نسخة تلقائية مرة كل يوم وتُحفظ آخر 14 نسخة (مشفّرة) في مجلد '
+              'Documents/PharmacyBackups. انسخ هذا المجلد دورياً إلى قرص خارجي، '
+              'واحفظ مفتاح الاستعادة بشكل منفصل.',
             ),
             const SizedBox(height: 8),
             Text(_backupInfo, key: const Key('backup_info')),
@@ -163,6 +213,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 key: const Key('backup_now'),
                 onPressed: _backingUp ? null : _backupNow,
                 child: const Text('نسخ احتياطي الآن'),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton(
+                key: const Key('show_recovery_key'),
+                onPressed: _showRecoveryKey,
+                child: const Text('عرض مفتاح استعادة التشفير'),
               ),
             ),
           ],
