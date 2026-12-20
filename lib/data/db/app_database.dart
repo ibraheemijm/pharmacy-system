@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../domain/search_text.dart';
 import '../../services/db_key_store.dart';
+import '../sync/sync_schema.dart';
 import 'encryption.dart';
 import 'tables/auth_tables.dart';
 import 'tables/base_columns.dart';
@@ -100,13 +101,14 @@ class AppDatabase extends _$AppDatabase {
   int get schemaVersion => currentSchemaVersion;
 
   /// Newest schema this build understands (restore rejects anything newer).
-  static const currentSchemaVersion = 7;
+  static const currentSchemaVersion = 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) async {
           await m.createAll();
           await _createViews();
+          await _createOutboxTriggers();
         },
         onUpgrade: (m, from, to) async {
           // One block per version. NEVER edit an existing block.
@@ -192,6 +194,11 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(stockCounts);
             await m.createTable(stockCountItems);
           }
+          if (from < 8) {
+            // P7-02: every write to a synced table is queued in sync_outbox.
+            await _createOutboxTriggers();
+            await _backfillOutbox();
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
@@ -260,6 +267,41 @@ BEFORE $op ON $t
 BEGIN SELECT RAISE(ABORT, 'append-only table: $t'); END
 ''');
       }
+    }
+  }
+
+  /// Outbox capture (D-010/D-046): INSERT/UPDATE on every synced table queues
+  /// `(table,row)`. Writes made while applying cloud data (`sync_applying`=1)
+  /// are not queued, so a pull never echoes back.
+  Future<Set<String>> _existingSyncTables() async {
+    final rows = await customSelect("SELECT name FROM sqlite_master WHERE type = 'table'").get();
+    final have = rows.map((r) => r.read<String>('name')).toSet();
+    return syncTableNames.where(have.contains).toSet();
+  }
+
+  Future<void> _createOutboxTriggers() async {
+    for (final t in await _existingSyncTables()) {
+      for (final op in ['INSERT', 'UPDATE']) {
+        await customStatement('''
+CREATE TRIGGER IF NOT EXISTS trg_${t}_outbox_${op.toLowerCase()}
+AFTER $op ON $t
+WHEN COALESCE((SELECT value FROM app_settings WHERE key = 'sync_applying'), '0') <> '1'
+BEGIN
+  INSERT INTO sync_outbox (id, created_at, target_table, row_id, operation, attempts)
+  VALUES (lower(hex(randomblob(16))), CAST(strftime('%s','now') AS INTEGER), '$t', NEW.id, 'upsert', 0);
+END
+''');
+      }
+    }
+  }
+
+  /// First sync after upgrading: queue every existing row once.
+  Future<void> _backfillOutbox() async {
+    for (final t in await _existingSyncTables()) {
+      await customStatement('''
+INSERT INTO sync_outbox (id, created_at, target_table, row_id, operation, attempts)
+SELECT lower(hex(randomblob(16))), CAST(strftime('%s','now') AS INTEGER), '$t', id, 'upsert', 0 FROM $t
+''');
     }
   }
 

@@ -60,6 +60,8 @@ Future<void> _start() async {
     container.invalidate(clockStatusProvider);
   }
 
+  container.read(syncRunnerProvider).start();
+
   unawaited(clockTick());
   Timer.periodic(const Duration(minutes: 1), (_) => unawaited(clockTick()));
 }

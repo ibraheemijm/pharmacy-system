@@ -9,6 +9,7 @@ import 'db/app_database.dart';
 import '../domain/clock_guard.dart';
 import '../services/backup_service.dart';
 import '../services/db_key_store.dart';
+import '../services/sync_service.dart';
 import '../services/update_service.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/customer_repository.dart';
@@ -153,3 +154,20 @@ final updateServiceProvider = Provider<UpdateService>((ref) => UpdateService());
 /// Runs the downloaded installer. Overridden in tests.
 final installerLauncherProvider =
     Provider<Future<void> Function(File)>((ref) => launchInstaller);
+
+/// Cloud sync (P7). Credentials in the secure store; transport overridable in tests.
+final syncConfigStoreProvider = Provider<SyncConfigStore>((ref) => SyncConfigStore());
+
+final syncTransportFactoryProvider = Provider<SyncTransport Function(SyncConfig)>(
+  (ref) => SupabaseTransport.new,
+);
+
+final syncRunnerProvider = Provider<SyncRunner>((ref) {
+  final runner = SyncRunner(
+    db: () => ref.read(databaseProvider),
+    store: ref.watch(syncConfigStoreProvider),
+    transportFor: ref.watch(syncTransportFactoryProvider),
+  );
+  ref.onDispose(runner.stop);
+  return runner;
+});

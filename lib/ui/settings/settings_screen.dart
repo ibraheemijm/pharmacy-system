@@ -13,6 +13,7 @@ import '../../app_version.dart';
 import '../../services/db_key_store.dart';
 import '../../services/update_service.dart';
 import 'restore_dialog.dart';
+import 'sync_section.dart';
 import '../shift/shift_actions.dart' show showSnack;
 
 /// Pharmacy name and receipt options (P4-09).
@@ -303,6 +304,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 child: const Text('استعادة نسخة احتياطية'),
               ),
             ),
+            const Divider(height: 32),
+            const SyncSection(),
             const Divider(height: 32),
             Text('تحديث التطبيق', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 4),
