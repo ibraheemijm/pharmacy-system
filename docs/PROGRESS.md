@@ -3,9 +3,9 @@
 > يُحدَّث بعد **كل** مهمة. لا تحذف مدخلات قديمة.
 
 ## NEXT — الخطوة التالية بدقة
-- **P7-02** رفع Outbox: (1) **لا شيء يكتب في `sync_outbox` حالياً** — أضف أولاً آلية تسجيل: triggers في SQLite (migration v8) على كل الجداول المتزامنة تُدرج `(target_table,row_id,operation)` عند INSERT/UPDATE (مع تجاهل الكتابة القادمة من السحب بعلَم في `app_settings` أو جدول مؤقت)؛ (2) `SyncService` يقرأ غير المرفوع بالترتيب، يبني صفوف JSON (snake_case، بلا pin)، ويرفعها عبر REST لـSupabase (`/rest/v1/<table>`, `Prefer: resolution=merge-duplicates` للمتغيّرة و`ignore-duplicates` للملحقة)، يرتّب الجداول بحسب الاعتماديات (roles→users→…)، يعيد المحاولة بتراجع أسّي ويسجل `attempts/last_error`؛ (3) مصادقة الجهاز: بريد/كلمة سر لحساب الجهاز في Supabase (تُحفظ بـ`flutter_secure_storage`، لا في المستودع). يلزم من المستخدم: إنشاء مشروع Supabase وتشغيل 0001_init.sql وإنشاء حساب جهاز وإدراجه في `app_members` (سأكتب له دليلاً خطوة بخطوة).
-- ثم P7-03 السحب، P7-04 مؤشر الحالة، P7-05 اختبارات؛ P8 لوحة المالك؛ P9 إصدار.
-- معلّق: P4-10 (ملاحظات الإيصال — اسأل المستخدم). لم يؤكد المستخدم تجربة التشفير/الاستعادة على جهازه.
+- **P7-03** السحب وحل التعارض: `SyncPuller` يطلب من كل جدول (بالترتيب) `server_updated_at > last_pull_<table>` (حفظ المؤشر في `app_settings`)، يضع `sync_applying=1` أثناء التطبيق (عبر transaction ثم يعيده 0)، يحوّل JSON→أعمدة محلية (عكس `toCloudRow`: ISO→ثواني، bool→0/1، وللمستخدمين لا يمسّ pin_hash/pin_salt ويستعمل قيماً فارغة للمستخدم الجديد القادم من جهاز آخر → يحتاج قراراً: المستخدم الجديد يُنشأ محلياً بلا PIN ويُفعّل بتعيين PIN)؛ التعارض: الجداول المتغيّرة يفوز الأحدث `updated_at` (والمحلي المعلّق في الطابور لا يُستبدل بأقدم)، الملحقة تُدرج إن لم توجد. ثم P7-04 (مؤشر دائم + سجل أخطاء)، P7-05 اختبارات انقطاع.
+- المستخدم سيجرّب الربط الفعلي مع Supabase (دليل `docs/SUPABASE_SETUP.md`، الإعدادات ← «المزامنة السحابية»)؛ إن أرسل خطأً فعالجه أولاً.
+- ثم P8 لوحة المالك، P9 إصدار. معلّق: P4-10 (ملاحظات الإيصال — اسأل المستخدم).
 
 ---
 
@@ -20,6 +20,12 @@
 ```
 
 ---
+
+### 2026-12-20 — P7-02
+- ما تم: schema v8 (triggers الطابور + تعبئة الموجود)، `sync_schema.dart` (ترتيب الجداول وتحويل الصفوف)، `SyncService` (رفع بالترتيب/دفعات/استئناف)، `SupabaseTransport`، `SyncRunner`، `SyncConfigStore`، قسم «المزامنة السحابية» في الإعدادات، دليل `docs/SUPABASE_SETUP.md`. D-046.
+- الملفات: lib/data/sync/sync_schema.dart, lib/data/db/app_database.dart, lib/services/sync_service.dart, lib/ui/settings/{sync_section,settings_screen}.dart, lib/data/app_providers.dart, lib/main.dart, tests data/outbox + services/sync_service (+ تحديث sales_tables/app_database tests)
+- الاختبارات: CI نجح — 329 اختباراً (محاولات: ترقية قديمة بلا sync_outbox → `createTable` قبل triggers؛ اختبارات كانت تفترض outbox فارغاً).
+- Commit: (انظر git log)
 
 ### 2026-12-20 — P7-01
 - ما تم: مولّد `tool/gen_supabase_sql.py` ← `supabase/migrations/0001_init.sql` (25 جدولاً مطابقة للمحلي، `server_updated_at`، RLS: جهاز/مالك)، اختبار `supabase/tests/rls_test.sql`، workflow `supabase.yml`. D-045.
