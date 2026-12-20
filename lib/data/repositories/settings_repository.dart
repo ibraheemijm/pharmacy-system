@@ -12,6 +12,7 @@ abstract final class SettingKeys {
   static const lastBackupAt = 'last_backup_at'; // ISO-8601, local time
   static const lastBackupError = 'last_backup_error'; // '' when fine
   static const backupDir = 'backup_dir'; // optional custom folder
+  static const updateUrl = 'update_manifest_url'; // https URL of the update manifest
 }
 
 class SettingsRepository {

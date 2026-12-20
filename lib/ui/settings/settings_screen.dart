@@ -1,11 +1,17 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:path/path.dart' as pth;
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/app_providers.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../services/backup_service.dart';
+import '../../app_version.dart';
 import '../../services/db_key_store.dart';
+import '../../services/update_service.dart';
 import '../shift/shift_actions.dart' show showSnack;
 
 /// Pharmacy name and receipt options (P4-09).
@@ -25,6 +31,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _loaded = false;
   String _backupInfo = '';
   bool _backingUp = false;
+  final _updateUrl = TextEditingController();
+  String _updateStatus = '';
+  bool _updating = false;
 
   @override
   void initState() {
@@ -36,6 +45,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final s = await ref.read(settingsRepositoryProvider).all();
     if (!mounted) return;
     setState(() {
+      _updateUrl.text = s[SettingKeys.updateUrl] ?? '';
       _name.text = s[SettingKeys.pharmacyName] ?? '';
       _phone.text = s[SettingKeys.phone] ?? '';
       _footer.text = s[SettingKeys.receiptFooter] ?? '';
@@ -64,6 +74,69 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   static String _fmt(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')} '
       '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+  Future<void> _checkUpdate() async {
+    setState(() {
+      _updating = true;
+      _updateStatus = 'جارٍ التحقق...';
+    });
+    final settings = ref.read(settingsRepositoryProvider);
+    try {
+      final url = _updateUrl.text.trim();
+      await settings.set(SettingKeys.updateUrl, url);
+      final info = await ref.read(updateServiceProvider).check(url, appVersion);
+      if (!mounted) return;
+      if (info == null) {
+        setState(() => _updateStatus = 'أنت على أحدث إصدار ($appVersion)');
+        return;
+      }
+      setState(() => _updateStatus = 'يتوفر إصدار ${info.version}');
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('تحديث إلى ${info.version}'),
+          content: Text(
+            '${info.notes.isEmpty ? '' : '${info.notes}\n\n'}'
+            'سيُنزَّل المثبّت ويُتحقَّق من سلامته ثم يُغلق التطبيق ويبدأ التثبيت. '
+            'أغلق الوردية المفتوحة وخذ نسخة احتياطية أولاً.',
+            key: const Key('update_dialog_text'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('لاحقاً'),
+            ),
+            FilledButton(
+              key: const Key('update_install'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('تنزيل وتثبيت'),
+            ),
+          ],
+        ),
+      );
+      if (go != true || !mounted) return;
+      final tmp = await getTemporaryDirectory();
+      final file = await ref.read(updateServiceProvider).download(
+            info,
+            Directory(pth.join(tmp.path, 'pharmacy_update')),
+            onProgress: (r, t) {
+              if (mounted) {
+                setState(() => _updateStatus =
+                    t == null ? 'تنزيل ${r ~/ 1024} ك.ب' : 'تنزيل ${(r * 100 ~/ t)}%');
+              }
+            },
+          );
+      if (!mounted) return;
+      setState(() => _updateStatus = 'تم التحقق من الملف، جارٍ بدء التثبيت...');
+      await ref.read(installerLauncherProvider)(file);
+    } on UpdateException catch (e) {
+      if (mounted) setState(() => _updateStatus = '$e');
+    } on Object catch (e) {
+      if (mounted) setState(() => _updateStatus = 'خطأ: $e');
+    } finally {
+      if (mounted) setState(() => _updating = false);
+    }
+  }
 
   Future<void> _showRecoveryKey() async {
     String? key;
@@ -129,6 +202,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _name.dispose();
     _phone.dispose();
     _footer.dispose();
+    _updateUrl.dispose();
     super.dispose();
   }
 
@@ -214,6 +288,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 onPressed: _backingUp ? null : _backupNow,
                 child: const Text('نسخ احتياطي الآن'),
               ),
+            ),
+            const Divider(height: 32),
+            Text('تحديث التطبيق', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text('الإصدار الحالي: $appVersion', key: const Key('app_version_text')),
+            const SizedBox(height: 8),
+            TextField(
+              key: const Key('update_url'),
+              controller: _updateUrl,
+              textDirection: TextDirection.ltr,
+              decoration: const InputDecoration(
+                labelText: 'رابط ملف التحديث (https)',
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                OutlinedButton(
+                  key: const Key('update_check'),
+                  onPressed: _updating ? null : _checkUpdate,
+                  child: const Text('التحقق من تحديث'),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Text(_updateStatus, key: const Key('update_status'))),
+              ],
             ),
             const SizedBox(height: 8),
             Align(

@@ -9,6 +9,7 @@ import 'db/app_database.dart';
 import '../domain/clock_guard.dart';
 import '../services/backup_service.dart';
 import '../services/db_key_store.dart';
+import '../services/update_service.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/customer_repository.dart';
 import 'repositories/clock_guard_repository.dart';
@@ -146,3 +147,9 @@ final clockGuardRepositoryProvider = Provider<ClockGuardRepository>(
 final clockStatusProvider = FutureProvider.autoDispose<ClockCheck>(
   (ref) => ref.watch(clockGuardRepositoryProvider).check(),
 );
+
+final updateServiceProvider = Provider<UpdateService>((ref) => UpdateService());
+
+/// Runs the downloaded installer. Overridden in tests.
+final installerLauncherProvider =
+    Provider<Future<void> Function(File)>((ref) => launchInstaller);
