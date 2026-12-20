@@ -136,7 +136,9 @@ void main() {
         .insert(AuditLogCompanion.insert(action: 'shift.open'));
     await db.into(db.syncOutbox).insert(
         SyncOutboxCompanion.insert(targetTable: 'invoices', rowId: 'x'));
-    final box = await db.select(db.syncOutbox).get();
+    final box = await (db.select(db.syncOutbox)
+          ..where((t) => t.targetTable.equals('invoices')))
+        .get();
     expect(box.single.attempts, 0);
     expect(box.single.syncedAt, isNull);
   });

@@ -46,12 +46,12 @@ class SyncConfig {
       {'url': url, 'anonKey': anonKey, 'email': email, 'password': password};
 
   @override
-  bool operator ==(Object o) =>
-      o is SyncConfig &&
-      o.url == url &&
-      o.anonKey == anonKey &&
-      o.email == email &&
-      o.password == password;
+  bool operator ==(Object other) =>
+      other is SyncConfig &&
+      other.url == url &&
+      other.anonKey == anonKey &&
+      other.email == email &&
+      other.password == password;
 
   @override
   int get hashCode => Object.hash(url, anonKey, email, password);

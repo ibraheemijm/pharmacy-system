@@ -196,6 +196,7 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 8) {
             // P7-02: every write to a synced table is queued in sync_outbox.
+            await m.createTable(syncOutbox); // IF NOT EXISTS; hand-built old DBs lack it
             await _createOutboxTriggers();
             await _backfillOutbox();
           }

@@ -50,13 +50,13 @@ CREATE TABLE sync_outbox (
   id TEXT NOT NULL PRIMARY KEY, created_at INTEGER NOT NULL, target_table TEXT NOT NULL,
   row_id TEXT NOT NULL, operation TEXT NOT NULL DEFAULT 'upsert', synced_at INTEGER NULL,
   attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT NULL)''');
-      raw.execute("CREATE TABLE app_settings (key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL DEFAULT 0)");
+      raw.execute('CREATE TABLE app_settings (key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL DEFAULT 0)');
       raw.execute("INSERT INTO suppliers (id, created_at, updated_at, name) VALUES ('old1',0,0,'Old')");
       raw.execute('PRAGMA user_version = 7');
     }));
     addTearDown(old.close);
     final rows = await old
-        .customSelect("SELECT target_table, row_id FROM sync_outbox")
+        .customSelect('SELECT target_table, row_id FROM sync_outbox')
         .get();
     expect(rows.map((r) => r.data), [
       {'target_table': 'suppliers', 'row_id': 'old1'},
