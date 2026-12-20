@@ -12,6 +12,7 @@ import '../../services/backup_service.dart';
 import '../../app_version.dart';
 import '../../services/db_key_store.dart';
 import '../../services/update_service.dart';
+import 'restore_dialog.dart';
 import '../shift/shift_actions.dart' show showSnack;
 
 /// Pharmacy name and receipt options (P4-09).
@@ -287,6 +288,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 key: const Key('backup_now'),
                 onPressed: _backingUp ? null : _backupNow,
                 child: const Text('نسخ احتياطي الآن'),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton(
+                key: const Key('restore_open'),
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  barrierDismissible: false,
+                  builder: (_) => const RestoreDialog(),
+                ),
+                child: const Text('استعادة نسخة احتياطية'),
               ),
             ),
             const Divider(height: 32),

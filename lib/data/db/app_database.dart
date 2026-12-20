@@ -29,8 +29,14 @@ class AppSettings extends Table {
   Set<Column> get primaryKey => {key};
 }
 
+/// The live database file: `<Documents>/pharmacy_system.sqlite` (the location
+/// drift_flutter used before P6-02).
+Future<File> databaseFile() async {
+  final dir = await getApplicationDocumentsDirectory();
+  return File(p.join(dir.path, 'pharmacy_system.sqlite'));
+}
+
 /// Local source of truth (docs/DECISIONS.md D-001).
-///
 /// Schema changes: bump [schemaVersion] and add a step in `onUpgrade`.
 /// NEVER edit an old step (see CLAUDE.md rules).
 @DriftDatabase(
@@ -74,9 +80,7 @@ class AppDatabase extends _$AppDatabase {
   /// Encrypted with a key kept in the OS secure storage (D-041). A database
   /// created before P6-02 is encrypted in place on first start.
   factory AppDatabase.open() => AppDatabase(LazyDatabase(() async {
-        final dir = await getApplicationDocumentsDirectory();
-        // Same location drift_flutter used before: <Documents>/pharmacy_system.sqlite
-        final file = File(p.join(dir.path, 'pharmacy_system.sqlite'));
+        final file = await databaseFile();
         final keys = DbKeyStore();
         final String key;
         if (file.existsSync() && !isPlainSqlite(file)) {
@@ -93,7 +97,10 @@ class AppDatabase extends _$AppDatabase {
       }));
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => currentSchemaVersion;
+
+  /// Newest schema this build understands (restore rejects anything newer).
+  static const currentSchemaVersion = 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(

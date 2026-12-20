@@ -88,3 +88,16 @@ void encryptPlainInPlace(File file, String key) {
 void prepareEncryptedFile(File file, String key) {
   if (isPlainSqlite(file)) encryptPlainInPlace(file, key);
 }
+
+/// Changes the key of an encrypted database file in place.
+void rekeyInPlace(File file, String oldKey, String newKey) {
+  _checkKey(newKey);
+  final raw = sqlite3.open(file.path);
+  try {
+    applyDbKey(raw, oldKey);
+    raw.execute("PRAGMA rekey = '$newKey';");
+  } finally {
+    raw.close();
+  }
+  verifyDbKey(file, newKey);
+}
