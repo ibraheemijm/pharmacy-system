@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/app_providers.dart';
 import '../../data/repositories/report_repository.dart';
+import '../../data/repositories/expiry_writeoff_repository.dart';
+import '../../data/repositories/shortage_repository.dart';
+import '../../domain/expiry_radar.dart';
 import '../../domain/money.dart';
 
 String _date(DateTime d) =>
@@ -94,6 +97,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 _card('writeoffs', 'إتلاف وتالف (بالتكلفة)', s.profit.writeOffs, ''),
               ],
             ),
+          const SizedBox(height: 20),
+          const RadarSection(),
         ],
       ),
     );
@@ -120,6 +125,112 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Expiry radar and shortages (P8-03). Not tied to the selected day.
+class RadarSection extends ConsumerStatefulWidget {
+  const RadarSection({super.key});
+
+  @override
+  ConsumerState<RadarSection> createState() => _RadarSectionState();
+}
+
+class _RadarSectionState extends ConsumerState<RadarSection> {
+  List<ExpiringBatch>? _expiring;
+  List<ExpiredBatch> _expired = const [];
+  List<ShortageItem> _short = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final e = await ref.read(reportRepositoryProvider).expiring();
+    final x = await ref.read(expiryWriteoffRepositoryProvider).expired();
+    final s = await ref.read(shortageRepositoryProvider).shortages();
+    if (!mounted) return;
+    setState(() {
+      _expiring = e;
+      _expired = x;
+      _short = s;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final e = _expiring;
+    if (e == null) return const SizedBox.shrink();
+    int count(ExpiryBucket b) => e.where((x) => x.bucket == b).length;
+    int value(ExpiryBucket b) => e.where((x) => x.bucket == b).fold(0, (a, x) => a + x.cost);
+    final expiredValue = _expired.fold(0, (a, x) => a + x.cost);
+    Widget bucket(String k, String title, ExpiryBucket b) => SizedBox(
+          width: 230,
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title),
+                  Text('${count(b)} تشغيلة', key: Key('radar_${k}_n'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                  Text('بقيمة ${formatAmount(value(b))}', key: Key('radar_${k}_v')),
+                ],
+              ),
+            ),
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('رادار الصلاحية', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            SizedBox(
+              width: 230,
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('منتهية وما زالت بالمخزون'),
+                      Text('${_expired.length} تشغيلة', key: const Key('radar_expired_n'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                      Text('بقيمة ${formatAmount(expiredValue)}', key: const Key('radar_expired_v')),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            bucket('30', 'خلال 30 يوماً', ExpiryBucket.within30),
+            bucket('60', '31 – 60 يوماً', ExpiryBucket.within60),
+            bucket('90', '61 – 90 يوماً', ExpiryBucket.within90),
+          ],
+        ),
+        const SizedBox(height: 8),
+        for (final x in e.take(12))
+          ListTile(
+            dense: true,
+            title: Text(x.productName),
+            subtitle: Text('تشغيلة ${x.batchNumber} · تنتهي ${_date(x.expiry)} · كمية ${x.qty}'),
+            trailing: Text('${x.daysLeft} يوم'),
+          ),
+        const SizedBox(height: 16),
+        Text('النواقص (${_short.length})', key: const Key('short_title'), style: Theme.of(context).textTheme.titleMedium),
+        for (final s in _short.take(10))
+          ListTile(
+            dense: true,
+            title: Text(s.name),
+            subtitle: Text('المخزون ${s.stock} · حد الطلب ${s.minStock} · مباع 30 يوماً ${s.sold30}'),
+            trailing: Text('اقتراح: ${s.suggested}'),
+          ),
+      ],
     );
   }
 }

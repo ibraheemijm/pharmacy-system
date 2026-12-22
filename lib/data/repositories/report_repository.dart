@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../domain/expiry_radar.dart';
 import '../../domain/profit_math.dart';
 import '../db/app_database.dart';
 
@@ -28,6 +29,27 @@ class DaySummary {
   /// Sold on credit today (customers now owe this).
   final int creditGiven;
   final ProfitSummary profit;
+}
+
+/// A batch with stock that expires within the next 90 days.
+class ExpiringBatch {
+  const ExpiringBatch({
+    required this.productName,
+    required this.batchNumber,
+    required this.expiry,
+    required this.daysLeft,
+    required this.bucket,
+    required this.qty,
+    required this.cost,
+  });
+
+  final String productName;
+  final String batchNumber;
+  final DateTime expiry;
+  final int daysLeft;
+  final ExpiryBucket bucket;
+  final int qty;
+  final int cost;
 }
 
 class ReportRepository {
@@ -117,5 +139,37 @@ FROM payments WHERE created_at >= ? AND created_at < ?
         expenses: expenses,
       ),
     );
+  }
+
+  /// Batches with stock expiring from today through the next 90 days, soonest
+  /// first (already-expired stock is handled by the write-off screen).
+  Future<List<ExpiringBatch>> expiring({DateTime? today}) async {
+    final t = today ?? DateTime.now();
+    final from = DateTime.utc(t.year, t.month, t.day);
+    final to = from.add(const Duration(days: 90));
+    final rows = await _db.customSelect(
+      '''
+SELECT s.qty AS qty, s.cost AS cost, p.name AS pname,
+       b.batch_number AS bnum, b.expiry_date AS expiry
+FROM v_batch_stock s
+JOIN batches b ON b.id = s.batch_id AND b.deleted_at IS NULL
+JOIN products p ON p.id = s.product_id
+WHERE s.qty > 0 AND b.expiry_date >= ? AND b.expiry_date <= ?
+ORDER BY b.expiry_date, p.name
+''',
+      variables: [Variable.withDateTime(from), Variable.withDateTime(to)],
+    ).get();
+    return [
+      for (final r in rows)
+        ExpiringBatch(
+          productName: r.read<String>('pname'),
+          batchNumber: r.read<String>('bnum'),
+          expiry: r.read<DateTime>('expiry').toUtc(),
+          daysLeft: daysUntilExpiry(r.read<DateTime>('expiry').toUtc(), t),
+          bucket: expiryBucket(r.read<DateTime>('expiry').toUtc(), t),
+          qty: r.read<int>('qty'),
+          cost: r.read<int>('cost'),
+        ),
+    ];
   }
 }

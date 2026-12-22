@@ -4,6 +4,11 @@ import 'package:pharmacy_system/data/db/app_database.dart';
 import 'package:pharmacy_system/data/repositories/report_repository.dart';
 
 void main() {
+  group('expiring', _expiringTests);
+  group('day', _dayTests);
+}
+
+void _dayTests() {
   late AppDatabase db;
   setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
@@ -74,5 +79,46 @@ void main() {
     final s = await ReportRepository(db).day(DateTime(2020, 1, 1));
     expect(s.sales, 0);
     expect(s.profit.netProfit, 0);
+  });
+}
+
+void _expiringTests() {
+  late AppDatabase db;
+  setUp(() async {
+    db = AppDatabase(NativeDatabase.memory());
+    await db.customStatement('PRAGMA foreign_keys = OFF');
+  });
+  tearDown(() => db.close());
+
+  int day(DateTime d, int plus) =>
+      DateTime.utc(d.year, d.month, d.day).add(Duration(days: plus)).millisecondsSinceEpoch ~/ 1000;
+
+  test('expiring lists stocked batches within 90 days, bucketed, excludes expired/empty/far', () async {
+    final now = DateTime.now();
+    await db.customStatement("INSERT INTO products (id, created_at, updated_at, name) VALUES ('p','0','0','Panadol')");
+    Future<void> batch(String id, int plus, int qty, int cost) async {
+      await db.customStatement(
+          'INSERT INTO batches (id, created_at, updated_at, product_id, batch_number, expiry_date, cost_total, qty_received_base) '
+          "VALUES ('$id', 0, 0, 'p', '$id', ${day(now, plus)}, $cost, $qty)");
+      if (qty > 0) {
+        await db.customStatement(
+            'INSERT INTO stock_movements (id, created_at, batch_id, product_id, type, quantity_base, cost_amount) '
+            "VALUES ('m$id', 0, '$id', 'p', 'purchase', $qty, $cost)");
+      }
+    }
+
+    await batch('today', 0, 5, 50);
+    await batch('d20', 20, 10, 100);
+    await batch('d45', 45, 1, 10);
+    await batch('d90', 90, 2, 20);
+    await batch('d91', 91, 3, 30);
+    await batch('gone', -1, 4, 40);
+    await batch('empty', 10, 0, 0);
+
+    final list = await ReportRepository(db).expiring(today: now);
+    expect(list.map((e) => e.batchNumber), ['today', 'd20', 'd45', 'd90']);
+    expect(list.map((e) => e.bucket.name), ['within30', 'within30', 'within60', 'within90']);
+    expect(list.first.daysLeft, 0);
+    expect(list.first.cost, 50);
   });
 }
