@@ -299,7 +299,8 @@ class SyncService {
           final cursor = await _setting(cursorKey(t.name));
           final rows = await _transport.fetch(t.name, cursor: cursor, limit: pullChunk);
           if (rows.isEmpty) break;
-          await _db.transaction(() async {
+          try {
+            await _db.transaction(() async {
             await _putSetting('sync_applying', '1');
             await _db.customStatement('PRAGMA defer_foreign_keys = ON');
             try {
@@ -311,7 +312,13 @@ class SyncService {
             }
             final last = rows.last;
             await _putSetting(cursorKey(t.name), '${last['server_updated_at']}|${last['id']}');
-          });
+            });
+          } on SyncException {
+            rethrow;
+          } on Object catch (e) {
+            // Deferred constraint failures only surface at commit.
+            throw SyncException('تعذّر تطبيق بيانات ${t.name}: $e');
+          }
           pulled += rows.length;
           if (rows.length < pullChunk) break;
         }
