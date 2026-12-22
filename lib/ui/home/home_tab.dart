@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-enum HomeTab { pos, shift, products, purchases, returns, accounts, stockCount, expired, shortages, settings }
+enum HomeTab { pos, shift, products, purchases, returns, accounts, stockCount, expired, shortages, reports, settings }
 
 class HomeTabNotifier extends Notifier<HomeTab> {
   @override

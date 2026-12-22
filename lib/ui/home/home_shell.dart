@@ -17,6 +17,7 @@ import '../shift/shift_panel.dart';
 import '../shortcuts/app_shortcuts.dart';
 import 'clock_banner.dart';
 import '../stock/expired_screen.dart';
+import '../reports/reports_screen.dart';
 import '../stock/shortages_screen.dart';
 import '../stock/stock_count_screen.dart';
 import 'home_tab.dart';
@@ -49,6 +50,8 @@ class HomeShell extends ConsumerWidget {
     if (tab == HomeTab.stockCount && !canCount) tab = HomeTab.shift;
     final canExpire = session?.can(Perm.stockAdjust) ?? false;
     if (tab == HomeTab.expired && !canExpire) tab = HomeTab.shift;
+    final canReports = session?.can(Perm.reportView) ?? false;
+    if (tab == HomeTab.reports && !canReports) tab = HomeTab.shift;
     final canSettings = session?.can(Perm.settingsManage) ?? false;
     if (tab == HomeTab.settings && !canSettings) tab = HomeTab.shift;
 
@@ -184,6 +187,15 @@ class HomeShell extends ConsumerWidget {
                               .read(homeTabProvider.notifier)
                               .select(HomeTab.accounts),
                         ),
+                      if (canReports)
+                        ListTile(
+                          key: const Key('nav_reports'),
+                          selected: tab == HomeTab.reports,
+                          title: const Text('لوحة المالك'),
+                          onTap: () => ref
+                              .read(homeTabProvider.notifier)
+                              .select(HomeTab.reports),
+                        ),
                       if (canSettings)
                         ListTile(
                           key: const Key('nav_settings'),
@@ -253,6 +265,7 @@ class HomeShell extends ConsumerWidget {
                     HomeTab.stockCount => const StockCountScreen(),
                     HomeTab.expired => const ExpiredScreen(),
                     HomeTab.shortages => const ShortagesScreen(),
+                    HomeTab.reports => const ReportsScreen(),
                     HomeTab.settings => const SettingsScreen(),
                   },
                 ),

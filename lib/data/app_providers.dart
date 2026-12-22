@@ -22,6 +22,7 @@ import 'repositories/sale_repository.dart';
 import 'repositories/purchase_repository.dart';
 import 'repositories/settings_repository.dart';
 import 'repositories/shift_repository.dart';
+import 'repositories/report_repository.dart';
 import 'repositories/shortage_repository.dart';
 import 'repositories/stock_count_repository.dart';
 import 'repositories/supplier_repository.dart';
@@ -108,6 +109,10 @@ final stockCountRepositoryProvider = Provider<StockCountRepository>(
 
 final expiryWriteoffRepositoryProvider = Provider<ExpiryWriteoffRepository>(
   (ref) => ExpiryWriteoffRepository(ref.watch(databaseProvider)),
+);
+
+final reportRepositoryProvider = Provider<ReportRepository>(
+  (ref) => ReportRepository(ref.watch(databaseProvider)),
 );
 
 final shortageRepositoryProvider = Provider<ShortageRepository>(
