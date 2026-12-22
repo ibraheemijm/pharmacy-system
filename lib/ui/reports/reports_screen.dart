@@ -98,6 +98,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               ],
             ),
           const SizedBox(height: 20),
+          ShiftAuditSection(day: _day),
+          const SizedBox(height: 20),
           const RadarSection(),
         ],
       ),
@@ -229,6 +231,86 @@ class _RadarSectionState extends ConsumerState<RadarSection> {
             title: Text(s.name),
             subtitle: Text('المخزون ${s.stock} · حد الطلب ${s.minStock} · مباع 30 يوماً ${s.sold30}'),
             trailing: Text('اقتراح: ${s.suggested}'),
+          ),
+      ],
+    );
+  }
+}
+
+/// Closed shifts of the selected day with shortages/surpluses (P8-04).
+class ShiftAuditSection extends ConsumerStatefulWidget {
+  const ShiftAuditSection({super.key, required this.day});
+
+  final DateTime day;
+
+  @override
+  ConsumerState<ShiftAuditSection> createState() => _ShiftAuditSectionState();
+}
+
+class _ShiftAuditSectionState extends ConsumerState<ShiftAuditSection> {
+  List<ShiftAudit>? _rows;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(ShiftAuditSection old) {
+    super.didUpdateWidget(old);
+    if (old.day != widget.day) _load();
+  }
+
+  Future<void> _load() async {
+    final r = await ref.read(reportRepositoryProvider).shifts(widget.day, widget.day);
+    if (mounted) setState(() => _rows = r);
+  }
+
+  static String _hm(DateTime? d) => d == null
+      ? '-'
+      : '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = _rows;
+    if (rows == null) return const SizedBox.shrink();
+    final shortage = rows.where((r) => r.difference < 0).fold(0, (a, r) => a - r.difference);
+    final surplus = rows.where((r) => r.difference > 0).fold(0, (a, r) => a + r.difference);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('الورديات المغلقة (${rows.length})', key: const Key('shifts_title'), style: Theme.of(context).textTheme.titleMedium),
+        if (rows.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Text(
+              'إجمالي العجز: ${formatAmount(shortage)} · إجمالي الزيادة: ${formatAmount(surplus)}',
+              key: const Key('shifts_totals'),
+            ),
+          ),
+        if (rows.isEmpty) const Text('لا توجد ورديات مغلقة في هذا اليوم'),
+        for (final r in rows)
+          ListTile(
+            key: Key('shift_${r.id}'),
+            dense: true,
+            title: Text('${r.cashier} · ${_hm(r.openedAt)} – ${_hm(r.closedAt)}'),
+            subtitle: Text('المتوقع ${formatAmount(r.expected)} · المعدود ${formatAmount(r.counted)}'),
+            trailing: Text(
+              r.difference == 0
+                  ? 'مطابقة'
+                  : r.difference < 0
+                      ? 'عجز ${formatAmount(-r.difference)}'
+                      : 'زيادة ${formatAmount(r.difference)}',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: r.difference < 0
+                    ? const Color(0xFFB91C1C)
+                    : r.difference > 0
+                        ? const Color(0xFFC2410C)
+                        : const Color(0xFF0F766E),
+              ),
+            ),
           ),
       ],
     );

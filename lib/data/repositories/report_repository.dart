@@ -52,6 +52,29 @@ class ExpiringBatch {
   final int cost;
 }
 
+/// A closed shift as shown in the audit list (P8-04).
+class ShiftAudit {
+  const ShiftAudit({
+    required this.id,
+    required this.cashier,
+    required this.openedAt,
+    required this.closedAt,
+    required this.expected,
+    required this.counted,
+    required this.difference,
+  });
+
+  final String id;
+  final String cashier;
+  final DateTime openedAt;
+  final DateTime? closedAt;
+  final int expected;
+  final int counted;
+
+  /// counted - expected: negative = shortage.
+  final int difference;
+}
+
 class ReportRepository {
   ReportRepository(this._db);
 
@@ -169,6 +192,35 @@ ORDER BY b.expiry_date, p.name
           bucket: expiryBucket(r.read<DateTime>('expiry').toUtc(), t),
           qty: r.read<int>('qty'),
           cost: r.read<int>('cost'),
+        ),
+    ];
+  }
+
+  /// Closed shifts that were closed within the local days [first]..[last]
+  /// (inclusive), newest first.
+  Future<List<ShiftAudit>> shifts(DateTime first, DateTime last) async {
+    final from = _secs(DateTime(first.year, first.month, first.day));
+    final to = _secs(DateTime(last.year, last.month, last.day + 1));
+    final rows = await _db.customSelect(
+      '''
+SELECT s.id AS id, u.display_name AS cashier, s.opened_at AS opened, s.closed_at AS closed,
+       s.expected_cash AS expected, s.counted_cash AS counted, s.difference AS diff
+FROM shifts s JOIN users u ON u.id = s.user_id
+WHERE s.status = 'closed' AND s.deleted_at IS NULL AND s.closed_at >= ? AND s.closed_at < ?
+ORDER BY s.closed_at DESC
+''',
+      variables: [Variable.withInt(from), Variable.withInt(to)],
+    ).get();
+    return [
+      for (final r in rows)
+        ShiftAudit(
+          id: r.read<String>('id'),
+          cashier: r.read<String>('cashier'),
+          openedAt: r.read<DateTime>('opened').toLocal(),
+          closedAt: r.read<DateTime?>('closed')?.toLocal(),
+          expected: r.read<int?>('expected') ?? 0,
+          counted: r.read<int?>('counted') ?? 0,
+          difference: r.read<int?>('diff') ?? 0,
         ),
     ];
   }

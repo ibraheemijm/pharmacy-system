@@ -4,6 +4,7 @@ import 'package:pharmacy_system/data/db/app_database.dart';
 import 'package:pharmacy_system/data/repositories/report_repository.dart';
 
 void main() {
+  group('shifts', _shiftTests);
   group('expiring', _expiringTests);
   group('day', _dayTests);
 }
@@ -120,5 +121,35 @@ void _expiringTests() {
     expect(list.map((e) => e.bucket.name), ['within30', 'within30', 'within60', 'within90']);
     expect(list.first.daysLeft, 0);
     expect(list.first.cost, 50);
+  });
+}
+
+void _shiftTests() {
+  late AppDatabase db;
+  setUp(() async {
+    db = AppDatabase(NativeDatabase.memory());
+    await db.customStatement('PRAGMA foreign_keys = OFF');
+  });
+  tearDown(() => db.close());
+
+  test('closed shifts of one day with their differences; open or other days excluded', () async {
+    final today = DateTime.now();
+    int at(DateTime d) => d.toUtc().millisecondsSinceEpoch ~/ 1000;
+    final noon = DateTime(today.year, today.month, today.day, 12);
+    final yday = noon.subtract(const Duration(days: 1));
+    await db.customStatement("INSERT INTO users (id, created_at, updated_at, username, display_name, pin_hash, pin_salt, role_id) VALUES ('u', 0, 0, 'a', 'أحمد', 'h', 's', 'r')");
+    Future<void> shift(String id, DateTime closed, String status, int exp, int cnt) => db.customStatement(
+        'INSERT INTO shifts (id, created_at, updated_at, user_id, opened_at, closed_at, expected_cash, counted_cash, difference, status) '
+        "VALUES ('$id', 0, 0, 'u', ${at(closed.subtract(const Duration(hours: 8)))}, ${at(closed)}, $exp, $cnt, ${cnt - exp}, '$status')");
+    await shift('short', noon, 'closed', 1000, 900);
+    await shift('over', noon.subtract(const Duration(hours: 1)), 'closed', 500, 520);
+    await shift('ok', noon.subtract(const Duration(hours: 2)), 'closed', 300, 300);
+    await shift('open', noon, 'open', 0, 0);
+    await shift('old', yday, 'closed', 100, 0);
+
+    final list = await ReportRepository(db).shifts(today, today);
+    expect(list.map((s) => s.id), ['short', 'over', 'ok']);
+    expect(list.first.cashier, 'أحمد');
+    expect(list.map((s) => s.difference), [-100, 20, 0]);
   });
 }
