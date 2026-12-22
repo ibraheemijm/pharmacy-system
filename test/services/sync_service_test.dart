@@ -15,6 +15,9 @@ class FakeTransport implements SyncTransport {
   Future<void> check() async {}
 
   @override
+  Future<List<Map<String, Object?>>> fetch(String table, {String? cursor, int limit = 500}) async => [];
+
+  @override
   Future<void> upsert(String table, List<Map<String, Object?>> rows, {required bool append}) async {
     if (failOn == table) throw SyncException('boom $table');
     calls.add((table, rows, append));

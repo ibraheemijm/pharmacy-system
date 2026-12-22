@@ -85,6 +85,10 @@ abstract class SyncTransport {
   Future<void> check();
 
   Future<void> upsert(String table, List<Map<String, Object?>> rows, {required bool append});
+
+  /// Rows changed after [cursor] (`<server_updated_at>|<id>`, null = from the
+  /// start), ordered by (server_updated_at, id), at most [limit].
+  Future<List<Map<String, Object?>>> fetch(String table, {String? cursor, int limit = 500});
 }
 
 /// Supabase REST (PostgREST) + GoTrue password sign-in.
@@ -164,6 +168,39 @@ class SupabaseTransport implements SyncTransport {
   }
 
   @override
+  Future<List<Map<String, Object?>>> fetch(String table, {String? cursor, int limit = 500}) async {
+    final q = <String, String>{
+      'select': '*',
+      'order': 'server_updated_at.asc,id.asc',
+      'limit': '$limit',
+    };
+    if (cursor != null) {
+      final i = cursor.lastIndexOf('|');
+      final ts = cursor.substring(0, i);
+      final id = cursor.substring(i + 1);
+      q['or'] = '(server_updated_at.gt.$ts,and(server_updated_at.eq.$ts,id.gt.$id))';
+    }
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final t = await _signIn();
+      final (code, text) = await _send(
+        'GET',
+        _uri('/rest/v1/$table', q),
+        {'apikey': config.anonKey, 'Authorization': 'Bearer $t'},
+        null,
+      );
+      if (code == 200) {
+        return [for (final r in jsonDecode(text) as List) (r as Map).cast<String, Object?>()];
+      }
+      if (code == 401 && attempt == 0) {
+        _token = null;
+        continue;
+      }
+      throw SyncException('تعذّر سحب $table ($code)');
+    }
+    throw SyncException('تعذّر سحب $table');
+  }
+
+  @override
   Future<void> upsert(String table, List<Map<String, Object?>> rows, {required bool append}) async {
     for (var attempt = 0; attempt < 2; attempt++) {
       final t = await _signIn();
@@ -194,21 +231,23 @@ class SupabaseTransport implements SyncTransport {
 }
 
 class SyncResult {
-  const SyncResult({this.uploaded = 0, this.error});
+  const SyncResult({this.uploaded = 0, this.pulled = 0, this.error});
 
   final int uploaded;
+  final int pulled;
   final String? error;
 
   bool get ok => error == null;
 }
 
 class SyncService {
-  SyncService(this._db, this._transport, {this.chunk = 200, DateTime Function()? now})
+  SyncService(this._db, this._transport, {this.chunk = 200, this.pullChunk = 500, DateTime Function()? now})
       : _now = now ?? DateTime.now;
 
   final AppDatabase _db;
   final SyncTransport _transport;
   final int chunk;
+  final int pullChunk;
   final DateTime Function() _now;
   bool _running = false;
 
@@ -219,6 +258,139 @@ class SyncService {
         .customSelect('SELECT COUNT(DISTINCT target_table || row_id) AS n FROM sync_outbox WHERE synced_at IS NULL')
         .getSingle();
     return r.read<int>('n');
+  }
+
+  /// One full round: bring cloud changes down first (so we never overwrite a
+  /// newer cloud row with an older local one), then upload ours.
+  Future<SyncResult> syncOnce() async {
+    final pulled = await pullAll();
+    if (!pulled.ok) return pulled;
+    final pushed = await pushPending();
+    return SyncResult(uploaded: pushed.uploaded, pulled: pulled.pulled, error: pushed.error);
+  }
+
+  static String cursorKey(String table) => 'pull_cursor_$table';
+
+  Future<String?> _setting(String key) async {
+    final r = await _db
+        .customSelect('SELECT value FROM app_settings WHERE key = ?', variables: [Variable.withString(key)])
+        .getSingleOrNull();
+    return r?.read<String>('value');
+  }
+
+  Future<void> _putSetting(String key, String value) => _db.customStatement(
+        'INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, ?) '
+        'ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+        [key, value, _secs()],
+      );
+
+  /// Downloads and applies changes for every synced table, parents first.
+  /// A row that cannot be applied stops that table (cursor not advanced) and
+  /// is reported, so nothing is silently skipped.
+  Future<SyncResult> pullAll() async {
+    var pulled = 0;
+    try {
+      for (final t in syncTables) {
+        final cols = [
+          for (final r in await _db.customSelect("PRAGMA table_info('${t.name}')").get())
+            r.read<String>('name'),
+        ];
+        while (true) {
+          final cursor = await _setting(cursorKey(t.name));
+          final rows = await _transport.fetch(t.name, cursor: cursor, limit: pullChunk);
+          if (rows.isEmpty) break;
+          await _db.transaction(() async {
+            await _putSetting('sync_applying', '1');
+            await _db.customStatement('PRAGMA defer_foreign_keys = ON');
+            try {
+              for (final row in rows) {
+                await _applyRow(t, cols, row);
+              }
+            } finally {
+              await _putSetting('sync_applying', '0');
+            }
+            final last = rows.last;
+            await _putSetting(cursorKey(t.name), '${last['server_updated_at']}|${last['id']}');
+          });
+          pulled += rows.length;
+          if (rows.length < pullChunk) break;
+        }
+      }
+      return SyncResult(pulled: pulled);
+    } on Object catch (e) {
+      return SyncResult(pulled: pulled, error: '$e');
+    }
+  }
+
+  Future<void> _applyRow(SyncTable t, List<String> localCols, Map<String, Object?> cloud) async {
+    final row = fromCloudRow(cloud)..removeWhere((k, _) => !localCols.contains(k));
+    final id = row['id'] as String;
+    try {
+      if (t.append) {
+        await _insert(t.name, row, ignore: true);
+        return;
+      }
+      if (t.name == 'roles') await _adoptRoleId(row);
+      final existing = await _db
+          .customSelect('SELECT updated_at FROM ${t.name} WHERE id = ?', variables: [Variable.withString(id)])
+          .getSingleOrNull();
+      if (existing == null) {
+        if (t.name == 'users') {
+          // PIN secrets never travel: a user created on another device must
+          // get a PIN here before they can log in.
+          row['pin_hash'] = '';
+          row['pin_salt'] = '';
+        }
+        await _insert(t.name, row, ignore: false);
+        return;
+      }
+      final localUpdated = existing.read<int>('updated_at');
+      final cloudUpdated = row['updated_at'] as int;
+      if (cloudUpdated <= localUpdated) return; // ours is as new or newer
+      await _update(t.name, row);
+    } on Object catch (e) {
+      throw SyncException('تعذّر تطبيق صف من ${t.name} ($id): $e');
+    }
+  }
+
+  Future<void> _insert(String table, Map<String, Object?> row, {required bool ignore}) {
+    final cols = row.keys.toList();
+    return _db.customStatement(
+      'INSERT ${ignore ? 'OR IGNORE ' : ''}INTO $table (${cols.join(',')}) '
+      'VALUES (${List.filled(cols.length, '?').join(',')})',
+      [for (final c in cols) row[c]],
+    );
+  }
+
+  Future<void> _update(String table, Map<String, Object?> row) {
+    final cols = row.keys.where((c) => c != 'id').toList();
+    return _db.customStatement(
+      'UPDATE $table SET ${cols.map((c) => '$c = ?').join(', ')} WHERE id = ?',
+      [for (final c in cols) row[c], row['id']],
+    );
+  }
+
+  /// Two devices seed the default roles with different random ids. The first
+  /// to reach the cloud wins; the other adopts its id everywhere locally.
+  Future<void> _adoptRoleId(Map<String, Object?> cloud) async {
+    final name = cloud['name'] as String;
+    final id = cloud['id'] as String;
+    final clash = await _db
+        .customSelect('SELECT id FROM roles WHERE name = ? AND id <> ?',
+            variables: [Variable.withString(name), Variable.withString(id)])
+        .getSingleOrNull();
+    if (clash == null) return;
+    final old = clash.read<String>('id');
+    await _db.customStatement('UPDATE role_permissions SET role_id = ? WHERE role_id = ?', [id, old]);
+    await _db.customStatement('UPDATE users SET role_id = ? WHERE role_id = ?', [id, old]);
+    await _db.customStatement("UPDATE sync_outbox SET row_id = ? WHERE target_table = 'roles' AND row_id = ?", [id, old]);
+    await _db.customStatement('UPDATE roles SET id = ? WHERE id = ?', [id, old]);
+    // Their role changed, so they must be uploaded again.
+    await _db.customStatement(
+      'INSERT INTO sync_outbox (id, created_at, target_table, row_id, operation, attempts) '
+      "SELECT lower(hex(randomblob(16))), ?, 'users', id, 'upsert', 0 FROM users WHERE role_id = ?",
+      [_secs(), id],
+    );
   }
 
   /// Uploads everything queued so far. Stops at the first failure so parents
@@ -327,7 +499,7 @@ class SyncRunner {
           transportFor?.call(cfg) ?? SupabaseTransport(cfg),
         );
       }
-      final r = await _service!.pushPending();
+      final r = await _service!.syncOnce();
       if (r.ok) {
         lastError = null;
         lastOk = DateTime.now();

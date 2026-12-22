@@ -73,3 +73,22 @@ Map<String, Object?> toCloudRow(String table, Map<String, Object?> local) {
   });
   return out;
 }
+
+/// Reverse of [toCloudRow]: cloud JSON → local column values. Unknown columns
+/// (newer server schema) are dropped by the caller using the local column list.
+Map<String, Object?> fromCloudRow(Map<String, Object?> cloud) {
+  final out = <String, Object?>{};
+  cloud.forEach((k, v) {
+    if (k == 'server_updated_at') return;
+    if (v == null) {
+      out[k] = null;
+    } else if (dateColumns.contains(k) && v is String) {
+      out[k] = DateTime.parse(v).toUtc().millisecondsSinceEpoch ~/ 1000;
+    } else if (boolColumns.contains(k) && v is bool) {
+      out[k] = v ? 1 : 0;
+    } else {
+      out[k] = v;
+    }
+  });
+  return out;
+}
