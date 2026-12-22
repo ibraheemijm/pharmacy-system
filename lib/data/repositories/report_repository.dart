@@ -77,7 +77,7 @@ class ReportRepository {
       to,
     );
     final writeOffs = await _sum(
-      "SELECT COALESCE(-SUM(cost_amount),0) AS v FROM stock_movements "
+      'SELECT COALESCE(-SUM(cost_amount),0) AS v FROM stock_movements '
       "WHERE type IN ('expiry_writeoff','damage') AND created_at >= ? AND created_at < ?",
       from,
       to,

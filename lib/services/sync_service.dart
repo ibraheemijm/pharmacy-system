@@ -498,7 +498,14 @@ class SyncRunner {
   Future<SyncResult?> runNow() async {
     try {
       final cfg = await store.read();
-      if (cfg == null) return null;
+      if (cfg == null) {
+        // Sync is off: nothing will ever upload these, so do not let the queue
+        // grow forever. Switching sync on re-queues everything (requeueAllForSync).
+        await db().customUpdate('DELETE FROM sync_outbox WHERE synced_at IS NULL');
+        _cfg = null;
+        _service = null;
+        return null;
+      }
       if (cfg != _cfg || _service == null) {
         _cfg = cfg;
         _service = SyncService(

@@ -82,7 +82,9 @@ class _SyncSectionState extends ConsumerState<SyncSection> {
     });
     try {
       await ref.read(syncTransportFactoryProvider)(cfg).check();
+      final wasOff = await ref.read(syncConfigStoreProvider).read() == null;
       await ref.read(syncConfigStoreProvider).write(cfg);
+      if (wasOff) await ref.read(databaseProvider).requeueAllForSync();
       final r = await ref.read(syncRunnerProvider).runNow();
       if (!mounted) return;
       setState(() => _status = r != null && !r.ok

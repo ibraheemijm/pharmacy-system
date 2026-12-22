@@ -296,6 +296,10 @@ END
     }
   }
 
+  /// Queues every row again (used when sync is switched on after a period
+  /// with it off, during which the outbox is discarded).
+  Future<void> requeueAllForSync() => _backfillOutbox();
+
   /// First sync after upgrading: queue every existing row once.
   Future<void> _backfillOutbox() async {
     for (final t in await _existingSyncTables()) {
