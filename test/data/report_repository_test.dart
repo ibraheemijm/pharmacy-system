@@ -99,7 +99,7 @@ void _expiringTests() {
     Future<void> batch(String id, int plus, int qty, int cost) async {
       await db.customStatement(
           'INSERT INTO batches (id, created_at, updated_at, product_id, batch_number, expiry_date, cost_total, qty_received_base) '
-          "VALUES ('$id', 0, 0, 'p', '$id', ${day(now, plus)}, $cost, $qty)");
+          "VALUES ('$id', 0, 0, 'p', '$id', ${day(now, plus)}, $cost, ${qty == 0 ? 1 : qty})");
       if (qty > 0) {
         await db.customStatement(
             'INSERT INTO stock_movements (id, created_at, batch_id, product_id, type, quantity_base, cost_amount) '
