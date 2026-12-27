@@ -4,6 +4,7 @@ import 'package:pharmacy_system/data/db/app_database.dart';
 import 'package:pharmacy_system/data/repositories/report_repository.dart';
 
 void main() {
+  group('balances', _balanceTests);
   group('shifts', _shiftTests);
   group('expiring', _expiringTests);
   group('day', _dayTests);
@@ -151,5 +152,50 @@ void _shiftTests() {
     expect(list.map((s) => s.id), ['short', 'over', 'ok']);
     expect(list.first.cashier, 'أحمد');
     expect(list.map((s) => s.difference), [-100, 20, 0]);
+  });
+}
+
+void _balanceTests() {
+  late AppDatabase db;
+  setUp(() async {
+    db = AppDatabase(NativeDatabase.memory());
+    await db.customStatement('PRAGMA foreign_keys = OFF');
+  });
+  tearDown(() => db.close());
+
+  test('debts, supplier dues and stock value; settled and zero rows ignored', () async {
+    Future<void> cust(String id, String name) => db.customStatement(
+        "INSERT INTO customers (id, created_at, updated_at, name) VALUES ('$id', 0, 0, '$name')");
+    Future<void> sup(String id, String name) => db.customStatement(
+        "INSERT INTO suppliers (id, created_at, updated_at, name) VALUES ('$id', 0, 0, '$name')");
+    Future<void> cl(String id, String cust, int amt) => db.customStatement(
+        "INSERT INTO customer_ledger (id, created_at, customer_id, type, amount) VALUES ('$id', 0, '$cust', 'invoice', $amt)");
+    Future<void> sl(String id, String sup, int amt) => db.customStatement(
+        "INSERT INTO supplier_ledger (id, created_at, supplier_id, type, amount) VALUES ('$id', 0, '$sup', 'invoice', $amt)");
+
+    await cust('c1', 'علي');
+    await cust('c2', 'سارة');
+    await cust('c3', 'مسدَّد');
+    await cl('l1', 'c1', 500);
+    await cl('l2', 'c1', -100); // payment
+    await cl('l3', 'c2', 900);
+    await cl('l4', 'c3', 50);
+    await cl('l5', 'c3', -50);
+    await sup('s1', 'الشركة');
+    await sl('m1', 's1', 2000);
+    await sl('m2', 's1', -500);
+
+    await db.customStatement(
+        'INSERT INTO stock_movements (id, created_at, batch_id, product_id, type, quantity_base, cost_amount) '
+        "VALUES ('a', 0, 'b1', 'p', 'purchase', 10, 300), ('b', 0, 'b1', 'p', 'sale', -4, -120), "
+        "('c', 0, 'b2', 'p', 'purchase', 5, 100), ('d', 0, 'b2', 'p', 'sale', -5, -100)");
+
+    final b = await ReportRepository(db).balances();
+    expect(b.customerDebt, 400 + 900);
+    expect(b.supplierDebt, 1500);
+    expect(b.stockValue, 180); // b1 only; b2 is empty
+    expect(b.topDebtors.map((e) => e.name), ['سارة', 'علي']);
+    expect(b.topDebtors.first.amount, 900);
+    expect(b.topSuppliers.single.amount, 1500);
   });
 }

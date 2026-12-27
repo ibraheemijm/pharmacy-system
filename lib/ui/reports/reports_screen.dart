@@ -98,6 +98,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               ],
             ),
           const SizedBox(height: 20),
+          const BalancesSection(),
+          const SizedBox(height: 20),
           ShiftAuditSection(day: _day),
           const SizedBox(height: 20),
           const RadarSection(),
@@ -312,6 +314,84 @@ class _ShiftAuditSectionState extends ConsumerState<ShiftAuditSection> {
               ),
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// Debts and stock value (P8-05). Not tied to the selected day.
+class BalancesSection extends ConsumerStatefulWidget {
+  const BalancesSection({super.key});
+
+  @override
+  ConsumerState<BalancesSection> createState() => _BalancesSectionState();
+}
+
+class _BalancesSectionState extends ConsumerState<BalancesSection> {
+  Balances? _b;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.read(reportRepositoryProvider).balances().then((b) {
+      if (mounted) setState(() => _b = b);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final b = _b;
+    if (b == null) return const SizedBox.shrink();
+    Widget box(String k, String title, int v) => SizedBox(
+          width: 230,
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title),
+                  const SizedBox(height: 6),
+                  Text(formatAmount(v), key: Key('bal_$k'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                ],
+              ),
+            ),
+          ),
+        );
+    Widget list(String title, List<PartyBalance> rows, String k) => Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+              if (rows.isEmpty) const Text('لا يوجد'),
+              for (final r in rows)
+                Text('${r.name}: ${formatAmount(r.amount)}', key: Key('bal_${k}_${r.name}')),
+            ],
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('الديون وقيمة المخزون', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            box('customers', 'ديون العملاء (لنا)', b.customerDebt),
+            box('suppliers', 'مستحقات الموردين (علينا)', b.supplierDebt),
+            box('stock', 'قيمة المخزون بالتكلفة', b.stockValue),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            list('أكبر المدينين', b.topDebtors, 'debtor'),
+            const SizedBox(width: 16),
+            list('أكبر مستحقات الموردين', b.topSuppliers, 'supplier'),
+          ],
+        ),
       ],
     );
   }

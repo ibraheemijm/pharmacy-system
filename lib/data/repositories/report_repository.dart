@@ -75,6 +75,33 @@ class ShiftAudit {
   final int difference;
 }
 
+class PartyBalance {
+  const PartyBalance(this.name, this.amount);
+
+  final String name;
+  final int amount;
+}
+
+/// Money owed to us / by us, and what the shelves are worth (P8-05).
+class Balances {
+  const Balances({
+    required this.customerDebt,
+    required this.supplierDebt,
+    required this.stockValue,
+    required this.topDebtors,
+    required this.topSuppliers,
+  });
+
+  final int customerDebt;
+  final int supplierDebt;
+
+  /// Remaining stock at batch cost, expired batches included (it is still
+  /// money sitting on the shelf until written off).
+  final int stockValue;
+  final List<PartyBalance> topDebtors;
+  final List<PartyBalance> topSuppliers;
+}
+
 class ReportRepository {
   ReportRepository(this._db);
 
@@ -223,5 +250,25 @@ ORDER BY s.closed_at DESC
           difference: r.read<int?>('diff') ?? 0,
         ),
     ];
+  }
+
+  Future<Balances> balances() async {
+    Future<int> one(String sql) async =>
+        (await _db.customSelect(sql).getSingle()).read<int>('v');
+    Future<List<PartyBalance>> top(String sql) async => [
+          for (final r in await _db.customSelect(sql).get())
+            PartyBalance(r.read<String>('n'), r.read<int>('b')),
+        ];
+    return Balances(
+      customerDebt: await one('SELECT COALESCE(SUM(balance),0) AS v FROM v_customer_balance WHERE balance > 0'),
+      supplierDebt: await one('SELECT COALESCE(SUM(balance),0) AS v FROM v_supplier_balance WHERE balance > 0'),
+      stockValue: await one('SELECT COALESCE(SUM(cost),0) AS v FROM v_batch_stock WHERE qty > 0'),
+      topDebtors: await top(
+          'SELECT c.name AS n, v.balance AS b FROM v_customer_balance v JOIN customers c ON c.id = v.customer_id '
+          'WHERE v.balance > 0 AND c.deleted_at IS NULL ORDER BY v.balance DESC, c.name LIMIT 5'),
+      topSuppliers: await top(
+          'SELECT c.name AS n, v.balance AS b FROM v_supplier_balance v JOIN suppliers c ON c.id = v.supplier_id '
+          'WHERE v.balance > 0 AND c.deleted_at IS NULL ORDER BY v.balance DESC, c.name LIMIT 5'),
+    );
   }
 }
