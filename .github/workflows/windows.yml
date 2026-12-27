@@ -29,15 +29,14 @@ jobs:
           name: pharmacy-system-windows
           path: build/windows/x64/runner/Release
       # Installer (P9-02): one setup .exe, per-user, keeps data on uninstall.
-      - name: Install Inno Setup
-        shell: pwsh
-        run: choco install innosetup -y --no-progress
       - name: Build installer
         shell: bash
         run: |
           VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
           ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
-          "$ISCC" "/DAppVersion=$VERSION" "/DSourceDir=$PWD/build/windows/x64/runner/Release" installer/pharmacy.iss
+          SRC=$(cygpath -w "$PWD/build/windows/x64/runner/Release")
+          # MSYS would rewrite /D... as a path; keep arguments untouched.
+          MSYS_NO_PATHCONV=1 "$ISCC" "/DAppVersion=$VERSION" "/DSourceDir=$SRC" installer/pharmacy.iss
           ls -la installer/output
       - uses: actions/upload-artifact@v4
         with:
