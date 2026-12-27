@@ -4,6 +4,7 @@ import 'package:pharmacy_system/data/db/app_database.dart';
 import 'package:pharmacy_system/data/repositories/report_repository.dart';
 
 void main() {
+  group('period', _periodTests);
   group('balances', _balanceTests);
   group('shifts', _shiftTests);
   group('expiring', _expiringTests);
@@ -197,5 +198,61 @@ void _balanceTests() {
     expect(b.topDebtors.map((e) => e.name), ['سارة', 'علي']);
     expect(b.topDebtors.first.amount, 900);
     expect(b.topSuppliers.single.amount, 1500);
+  });
+}
+
+void _periodTests() {
+  late AppDatabase db;
+  setUp(() async {
+    db = AppDatabase(NativeDatabase.memory());
+    await db.customStatement('PRAGMA foreign_keys = OFF');
+  });
+  tearDown(() => db.close());
+
+  int at(DateTime d) => d.toUtc().millisecondsSinceEpoch ~/ 1000;
+
+  test('range sums days; best sellers ranked by revenue; dead stock = stocked but unsold', () async {
+    final n = DateTime.now();
+    final today = DateTime(n.year, n.month, n.day, 12);
+    DateTime ago(int d) => DateTime(n.year, n.month, n.day - d, 12);
+    for (final p in ['pa', 'pb', 'pc', 'pd']) {
+      await db.customStatement("INSERT INTO products (id, created_at, updated_at, name) VALUES ('$p', 0, 0, 'name-$p')");
+    }
+    Future<void> sale(String id, DateTime when, String product, int qty, int total, int cost) async {
+      await db.customStatement(
+          'INSERT INTO invoices (id, created_at, updated_at, invoice_number, shift_id, status, total, issued_at) '
+          "VALUES ('$id', ${at(when)}, ${at(when)}, 'N$id', 's', 'completed', $total, ${at(when)})");
+      await db.customStatement(
+          'INSERT INTO invoice_items (id, created_at, updated_at, invoice_id, product_id, batch_id, unit_name, unit_factor, '
+          "quantity_units, quantity_base, unit_price, line_total, cost_amount) VALUES ('i$id', 0, 0, '$id', '$product', 'b', 'x', 1, $qty, $qty, 1, $total, $cost)");
+    }
+
+    await sale('s1', today, 'pa', 2, 300, 100);
+    await sale('s2', ago(3), 'pb', 10, 500, 200);
+    await sale('s3', ago(3), 'pa', 1, 150, 50);
+    await sale('s4', ago(20), 'pc', 1, 9000, 1000); // outside 7 days
+
+    final repo = ReportRepository(db);
+    final week = await repo.range(ago(6), today);
+    expect(week.sales, 950);
+    expect(week.profit.grossProfit, 950 - 350);
+    final one = await repo.day(today);
+    expect(one.sales, 300);
+
+    final top = await repo.topProducts(ago(6), today);
+    expect(top.map((e) => e.name), ['name-pb', 'name-pa']);
+    expect(top.last.revenue, 450);
+    expect(top.last.qtyBase, 3);
+
+    // stock: pa sold recently, pc sold 20 days ago, pb recent, pd never sold
+    for (final p in ['pa', 'pb', 'pc', 'pd']) {
+      await db.customStatement(
+          'INSERT INTO stock_movements (id, created_at, batch_id, product_id, type, quantity_base, cost_amount) '
+          "VALUES ('m$p', 0, 'b$p', '$p', 'purchase', 5, ${p == 'pd' ? 700 : 100})");
+    }
+    final dead = await repo.deadStock(days: 10, today: n);
+    expect(dead.map((e) => e.name), ['name-pd', 'name-pc']);
+    expect(dead.first.lastSold, isNull);
+    expect(dead.last.cost, 100);
   });
 }

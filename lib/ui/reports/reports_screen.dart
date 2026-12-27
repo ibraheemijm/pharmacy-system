@@ -98,6 +98,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               ],
             ),
           const SizedBox(height: 20),
+          const PeriodSection(),
+          const SizedBox(height: 20),
           const BalancesSection(),
           const SizedBox(height: 20),
           ShiftAuditSection(day: _day),
@@ -392,6 +394,101 @@ class _BalancesSectionState extends ConsumerState<BalancesSection> {
             list('أكبر مستحقات الموردين', b.topSuppliers, 'supplier'),
           ],
         ),
+      ],
+    );
+  }
+}
+
+/// Profit over a period, best sellers and dead stock (P8-06).
+class PeriodSection extends ConsumerStatefulWidget {
+  const PeriodSection({super.key});
+
+  @override
+  ConsumerState<PeriodSection> createState() => _PeriodSectionState();
+}
+
+class _PeriodSectionState extends ConsumerState<PeriodSection> {
+  int _days = 7;
+  DaySummary? _sum;
+  List<ProductSales> _top = const [];
+  List<DeadProduct> _dead = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final repo = ref.read(reportRepositoryProvider);
+    final n = DateTime.now();
+    final last = DateTime(n.year, n.month, n.day);
+    final first = DateTime(n.year, n.month, n.day - (_days - 1));
+    final s = await repo.range(first, last);
+    final t = await repo.topProducts(first, last);
+    final d = await repo.deadStock(days: _days < 30 ? 60 : 90);
+    if (!mounted) return;
+    setState(() {
+      _sum = s;
+      _top = t;
+      _dead = d;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = _sum;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Text('أداء الفترة', style: Theme.of(context).textTheme.titleMedium),
+            const Spacer(),
+            SegmentedButton<int>(
+              key: const Key('period_seg'),
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: 1, label: Text('اليوم')),
+                ButtonSegment(value: 7, label: Text('7 أيام')),
+                ButtonSegment(value: 30, label: Text('30 يوماً')),
+              ],
+              selected: {_days},
+              onSelectionChanged: (v) {
+                setState(() => _days = v.first);
+                _load();
+              },
+            ),
+          ],
+        ),
+        if (s != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            'مبيعات ${formatAmount(s.profit.netSales)} · ربح إجمالي ${formatAmount(s.profit.grossProfit)} · '
+            'صافي الربح ${formatAmount(s.profit.netProfit)} · ${s.invoiceCount} فاتورة',
+            key: const Key('period_summary'),
+          ),
+        ],
+        const SizedBox(height: 12),
+        const Text('الأكثر مبيعاً (بالإيراد)', style: TextStyle(fontWeight: FontWeight.bold)),
+        if (_top.isEmpty) const Text('لا مبيعات في هذه الفترة'),
+        for (final p in _top)
+          ListTile(
+            dense: true,
+            title: Text(p.name),
+            subtitle: Text('كمية ${p.qtyBase}'),
+            trailing: Text(formatAmount(p.revenue)),
+          ),
+        const SizedBox(height: 12),
+        Text('راكد (لم يُبَع منذ ${_days < 30 ? 60 : 90} يوماً وله مخزون)', style: const TextStyle(fontWeight: FontWeight.bold)),
+        if (_dead.isEmpty) const Text('لا يوجد'),
+        for (final p in _dead)
+          ListTile(
+            dense: true,
+            title: Text(p.name),
+            subtitle: Text(p.lastSold == null ? 'لم يُبَع أبداً · كمية ${p.qty}' : 'آخر بيع ${_date(p.lastSold!)} · كمية ${p.qty}'),
+            trailing: Text(formatAmount(p.cost)),
+          ),
       ],
     );
   }

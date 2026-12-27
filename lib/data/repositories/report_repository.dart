@@ -75,6 +75,27 @@ class ShiftAudit {
   final int difference;
 }
 
+class ProductSales {
+  const ProductSales(this.name, this.qtyBase, this.revenue);
+
+  final String name;
+
+  /// Units sold net of nothing (gross, base units) and revenue in pounds.
+  final int qtyBase;
+  final int revenue;
+}
+
+class DeadProduct {
+  const DeadProduct(this.name, this.qty, this.cost, this.lastSold);
+
+  final String name;
+  final int qty;
+  final int cost;
+
+  /// Null = never sold.
+  final DateTime? lastSold;
+}
+
 class PartyBalance {
   const PartyBalance(this.name, this.amount);
 
@@ -117,10 +138,12 @@ class ReportRepository {
     return r.read<int>('v');
   }
 
-  Future<DaySummary> day(DateTime day) async {
-    final start = DateTime(day.year, day.month, day.day);
-    final from = _secs(start);
-    final to = _secs(DateTime(day.year, day.month, day.day + 1));
+  Future<DaySummary> day(DateTime day) => range(day, day);
+
+  /// Same figures over the local days [first]..[last] inclusive.
+  Future<DaySummary> range(DateTime first, DateTime last) async {
+    final from = _secs(DateTime(first.year, first.month, first.day));
+    final to = _secs(DateTime(last.year, last.month, last.day + 1));
 
     const when = "i.status = 'completed' AND i.deleted_at IS NULL "
         'AND COALESCE(i.issued_at, i.created_at) >= ? AND COALESCE(i.issued_at, i.created_at) < ?';
@@ -270,5 +293,50 @@ ORDER BY s.closed_at DESC
           'SELECT c.name AS n, v.balance AS b FROM v_supplier_balance v JOIN suppliers c ON c.id = v.supplier_id '
           'WHERE v.balance > 0 AND c.deleted_at IS NULL ORDER BY v.balance DESC, c.name LIMIT 5'),
     );
+  }
+
+  /// Best sellers by revenue over the local days [first]..[last].
+  Future<List<ProductSales>> topProducts(DateTime first, DateTime last, {int limit = 10}) async {
+    final from = _secs(DateTime(first.year, first.month, first.day));
+    final to = _secs(DateTime(last.year, last.month, last.day + 1));
+    final rows = await _db.customSelect(
+      '''
+SELECT p.name AS n, SUM(ii.quantity_base) AS q, SUM(ii.line_total) AS r
+FROM invoice_items ii
+JOIN invoices i ON i.id = ii.invoice_id
+JOIN products p ON p.id = ii.product_id
+WHERE i.status = 'completed' AND i.deleted_at IS NULL AND ii.deleted_at IS NULL
+  AND COALESCE(i.issued_at, i.created_at) >= ? AND COALESCE(i.issued_at, i.created_at) < ?
+GROUP BY ii.product_id ORDER BY r DESC, n LIMIT ?
+''',
+      variables: [Variable.withInt(from), Variable.withInt(to), Variable.withInt(limit)],
+    ).get();
+    return [for (final r in rows) ProductSales(r.read<String>('n'), r.read<int>('q'), r.read<int>('r'))];
+  }
+
+  /// Products with stock that have not sold for [days] days (or never), the
+  /// most money tied up first.
+  Future<List<DeadProduct>> deadStock({int days = 60, DateTime? today, int limit = 15}) async {
+    final t = today ?? DateTime.now();
+    final cutoff = _secs(DateTime(t.year, t.month, t.day - days));
+    final rows = await _db.customSelect(
+      '''
+SELECT p.name AS n, SUM(s.qty) AS q, SUM(s.cost) AS c,
+  (SELECT MAX(COALESCE(i.issued_at, i.created_at)) FROM invoice_items ii
+     JOIN invoices i ON i.id = ii.invoice_id
+    WHERE ii.product_id = p.id AND i.status = 'completed' AND i.deleted_at IS NULL) AS last_sold
+FROM v_batch_stock s JOIN products p ON p.id = s.product_id
+WHERE s.qty > 0 AND p.deleted_at IS NULL
+GROUP BY p.id
+HAVING last_sold IS NULL OR last_sold < ?
+ORDER BY c DESC, n LIMIT ?
+''',
+      variables: [Variable.withInt(cutoff), Variable.withInt(limit)],
+    ).get();
+    return [
+      for (final r in rows)
+        DeadProduct(r.read<String>('n'), r.read<int>('q'), r.read<int>('c'),
+            r.read<DateTime?>('last_sold')?.toLocal()),
+    ];
   }
 }
