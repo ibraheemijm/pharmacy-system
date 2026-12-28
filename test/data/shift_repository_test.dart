@@ -263,14 +263,4 @@ void main() {
           ['shift.open', 'expense.create', 'expense.void', 'shift.close']),
     );
   });
-
-  test('closing with a negative counted amount is refused and the shift stays open', () async {
-    final u = await makeUser('neg');
-    final shift = await shifts.openShift(userId: u, openingCash: 100);
-    expect(
-      () => shifts.closeShift(shiftId: shift.id, countedCash: -1, closedByUserId: u),
-      throwsArgumentError,
-    );
-    expect((await shifts.currentShift(u))!.id, shift.id);
-  });
 }

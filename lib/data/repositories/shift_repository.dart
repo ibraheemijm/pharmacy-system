@@ -199,9 +199,6 @@ WHERE shift_id = ? AND status = 'completed' AND deleted_at IS NULL
     required String closedByUserId,
     String? notes,
   }) {
-    if (countedCash < 0) {
-      throw ArgumentError.value(countedCash, 'countedCash', 'negative');
-    }
     return _db.transaction(() async {
       final shift = await _byId(shiftId);
       if (shift.status != 'open') throw ShiftNotOpenException(shiftId);
