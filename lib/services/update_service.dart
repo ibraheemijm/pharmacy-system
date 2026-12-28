@@ -71,8 +71,39 @@ bool _urlAllowed(Uri u, bool loopbackOk) {
       (u.host == '127.0.0.1' || u.host == 'localhost');
 }
 
+/// Largest manifest / installer we accept (a bigger one is not ours).
+const maxManifestBytes = 64 * 1024;
+const maxInstallerBytes = 300 * 1024 * 1024;
+
+/// Fixed local name: the file name in a manifest URL is never trusted (it could
+/// be `x.bat`, `..`, a device name, ...). Always an .exe we chose.
+const installerFileName = 'PharmacySystem-update.exe';
+
 class UpdateService {
   UpdateService({this.allowInsecureLoopback = false});
+
+  /// GET that follows redirects by hand so a hop to plain http (or any
+  /// unexpected scheme) is refused instead of silently downgrading.
+  Future<HttpClientResponse> _get(HttpClient client, Uri uri) async {
+    var current = uri;
+    for (var hop = 0; hop < 5; hop++) {
+      if (!_urlAllowed(current, allowInsecureLoopback)) {
+        throw UpdateException('تحويل إلى رابط غير آمن (يجب https)');
+      }
+      final req = await client.getUrl(current);
+      req.followRedirects = false;
+      final res = await req.close().timeout(const Duration(seconds: 30));
+      if (res.isRedirect) {
+        final loc = res.headers.value(HttpHeaders.locationHeader);
+        await res.drain<void>();
+        if (loc == null) throw UpdateException('تحويل بلا وجهة');
+        current = current.resolve(loc);
+        continue;
+      }
+      return res;
+    }
+    throw UpdateException('تحويلات كثيرة');
+  }
 
   /// Tests only: lets a local http server stand in for the release host.
   final bool allowInsecureLoopback;
@@ -88,13 +119,19 @@ class UpdateService {
     if (cur == null) throw UpdateException('إصدار التطبيق الحالي غير صالح');
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
     try {
-      final req = await client.getUrl(uri);
-      final res = await req.close().timeout(const Duration(seconds: 30));
+      final res = await _get(client, uri);
       if (res.statusCode != 200) {
         await res.drain<void>();
         throw UpdateException('تعذّر جلب ملف التحديث (رمز ${res.statusCode})');
       }
-      final body = await res.transform(utf8.decoder).join();
+      final bytes = <int>[];
+      await for (final c in res.timeout(const Duration(seconds: 30))) {
+        bytes.addAll(c);
+        if (bytes.length > maxManifestBytes) {
+          throw UpdateException('ملف التحديث أكبر من المسموح');
+        }
+      }
+      final body = utf8.decode(bytes, allowMalformed: true);
       final info = parseManifest(body, allowInsecureLoopback: allowInsecureLoopback);
       return info.version.isNewerThan(cur) ? info : null;
     } on SocketException catch (e) {
@@ -116,34 +153,40 @@ class UpdateService {
     void Function(int received, int? total)? onProgress,
   }) async {
     await dir.create(recursive: true);
-    final name = p.basename(info.url.path).isEmpty
-        ? 'pharmacy-update.exe'
-        : p.basename(info.url.path);
-    final target = File(p.join(dir.path, name));
+    final target = File(p.join(dir.path, installerFileName));
     final tmp = File('${target.path}.part');
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
     try {
-      final req = await client.getUrl(info.url);
-      final res = await req.close();
+      final res = await _get(client, info.url);
       if (res.statusCode != 200) {
         await res.drain<void>();
         throw UpdateException('تعذّر تنزيل التحديث (رمز ${res.statusCode})');
       }
       final total = res.contentLength < 0 ? null : res.contentLength;
+      if (total != null && total > maxInstallerBytes) {
+        await res.drain<void>();
+        throw UpdateException('حجم التحديث أكبر من المسموح');
+      }
       final sink = tmp.openWrite();
       final digestSink = _DigestCollector();
       final hasher = sha256.startChunkedConversion(digestSink);
       var received = 0;
       try {
-        await for (final chunk in res) {
+        await for (final chunk in res.timeout(const Duration(seconds: 60))) {
+          received += chunk.length;
+          if (received > maxInstallerBytes) {
+            throw UpdateException('حجم التحديث أكبر من المسموح');
+          }
           sink.add(chunk);
           hasher.add(chunk);
-          received += chunk.length;
           onProgress?.call(received, total);
         }
-      } finally {
+      } on Object {
         await sink.close();
+        if (tmp.existsSync()) tmp.deleteSync();
+        rethrow;
       }
+      await sink.close();
       hasher.close();
       if (digestSink.value.toString() != info.sha256) {
         if (tmp.existsSync()) tmp.deleteSync();
@@ -154,6 +197,8 @@ class UpdateService {
       return target;
     } on SocketException catch (e) {
       throw UpdateException('انقطع التنزيل: ${e.message}');
+    } on TimeoutException {
+      throw UpdateException('توقف التنزيل (انتهت المهلة)');
     } finally {
       client.close(force: true);
     }

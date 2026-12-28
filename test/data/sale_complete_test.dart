@@ -235,4 +235,30 @@ void main() {
     final actions = (await db.select(db.auditLog).get()).map((a) => a.action);
     expect(actions.where((a) => a == 'invoice.complete'), hasLength(2));
   });
+
+  test('the repository itself refuses malformed plans and quantities', () async {
+    final good = plan([(90, 1)], cash: 90);
+    PaymentPlan tweak({int? cash, int? bank, int? due, int? discount, int? total, int? subtotal}) =>
+        PaymentPlan(
+          subtotal: subtotal ?? good.subtotal,
+          discount: discount ?? good.discount,
+          total: total ?? good.total,
+          cash: cash ?? good.cash,
+          bank: bank ?? good.bank,
+          change: 0,
+          due: due ?? good.due,
+          customerId: 'whoever',
+        );
+    // negative cash balanced by credit (would fake a payout)
+    expect(() => complete([sell(1, 1)], tweak(cash: -50, due: 140)), throwsArgumentError);
+    // negative bank balanced by cash
+    expect(() => complete([sell(1, 1)], tweak(cash: 190, bank: -100)), throwsArgumentError);
+    // total that is not subtotal - discount
+    expect(() => complete([sell(1, 1)], tweak(total: 10, cash: 10)), throwsArgumentError);
+    // zero or negative quantity
+    expect(() => complete([sell(1, 0)], good), throwsArgumentError);
+    expect(() => complete([sell(1, -1)], good), throwsArgumentError);
+    expect(await db.select(db.invoices).get(), isEmpty);
+    expect(await db.batchStock(b1), 150);
+  });
 }

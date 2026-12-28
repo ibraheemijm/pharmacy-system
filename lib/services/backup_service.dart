@@ -103,6 +103,30 @@ class BackupService {
     }
   }
 
+  /// Backups made before encryption existed (P6-01) are plain SQLite files
+  /// holding all pharmacy data. Encrypts each one in place with the current
+  /// key; returns how many were converted. Never throws (best effort).
+  Future<int> encryptLegacyBackups() async {
+    final key = await _key?.call();
+    if (key == null) return 0;
+    var n = 0;
+    try {
+      for (final f in await list()) {
+        try {
+          if (isPlainSqlite(f)) {
+            encryptPlainInPlace(f, key);
+            n++;
+          }
+        } on Object {
+          // leave this one; it is retried on the next start
+        }
+      }
+    } on Object {
+      // folder unreadable: nothing to do
+    }
+    return n;
+  }
+
   Future<List<File>> list() async {
     final dir = await _dir();
     if (!dir.existsSync()) return [];

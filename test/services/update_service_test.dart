@@ -12,6 +12,7 @@ void main() {
   final goodHash = sha256.convert(payload).toString();
   var manifest = '';
   var tamper = false;
+  var hopTarget = '';
 
   String base() => 'http://127.0.0.1:${server.port}';
   UpdateService svc() => UpdateService(allowInsecureLoopback: true);
@@ -30,7 +31,12 @@ void main() {
     server.listen((req) async {
       if (req.uri.path == '/latest.json') {
         req.response.write(manifest);
-      } else if (req.uri.path == '/setup.exe') {
+      } else if (req.uri.path == '/hop') {
+        req.response.statusCode = 302;
+        req.response.headers.set('location', hopTarget);
+      } else if (req.uri.path == '/huge.json') {
+        req.response.write(' ' * (maxManifestBytes + 10));
+      } else if (req.uri.path == '/setup.exe' || req.uri.path.endsWith('/evil.bat')) {
         req.response.add(tamper ? [...payload, 1] : payload);
       } else {
         req.response.statusCode = 404;
@@ -88,5 +94,36 @@ void main() {
     tamper = true;
     await expectLater(svc().download(info, tmp), throwsA(isA<UpdateException>()));
     expect(tmp.listSync(), isEmpty);
+  });
+
+  test('the local file name is fixed, whatever the URL says', () async {
+    final info = UpdateInfo(
+      version: (await svc().check('${base()}/latest.json', '1.0.0'))!.version,
+      url: Uri.parse('${base()}/x/evil.bat'),
+      sha256: goodHash,
+    );
+    final f = await svc().download(info, tmp);
+    expect(f.path.endsWith(installerFileName), isTrue);
+    expect(tmp.listSync().single.path.endsWith('.bat'), isFalse);
+  });
+
+  test('a redirect to plain http on another host is refused', () async {
+    hopTarget = 'http://example.com/latest.json';
+    await expectLater(
+      svc().check('${base()}/hop', '1.0.0'),
+      throwsA(isA<UpdateException>().having((e) => e.message, 'm', contains('غير آمن'))),
+    );
+  });
+
+  test('a redirect to the same trusted origin is followed', () async {
+    hopTarget = '${base()}/latest.json';
+    expect(await svc().check('${base()}/hop', '1.0.0'), isNotNull);
+  });
+
+  test('an oversized manifest is rejected', () async {
+    await expectLater(
+      svc().check('${base()}/huge.json', '1.0.0'),
+      throwsA(isA<UpdateException>()),
+    );
   });
 }

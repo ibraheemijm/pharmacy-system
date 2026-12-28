@@ -47,7 +47,8 @@ Future<void> _start() async {
   // Daily local backup (D-011): once at start, then re-checked every 6 hours
   // so a PC that stays on overnight still backs up each day.
   void tick() => unawaited(container.read(backupServiceProvider).backupIfDue());
-  tick();
+  // Old (pre-encryption) backups are encrypted first, then today's backup runs.
+  unawaited(container.read(backupServiceProvider).encryptLegacyBackups().whenComplete(tick));
   Timer.periodic(const Duration(hours: 6), (_) => tick());
   // Clock guard (D-042): advance the high-water mark every minute and refresh
   // the warning banner.

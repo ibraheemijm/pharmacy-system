@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:pharmacy_system/data/db/app_database.dart';
+import 'package:pharmacy_system/data/db/encryption.dart';
 import 'package:pharmacy_system/data/repositories/settings_repository.dart';
 import 'package:pharmacy_system/services/backup_service.dart';
 
@@ -85,5 +86,21 @@ void main() {
     expect(await svc.lastBackupAt(), isNull);
     await svc.backupNow();
     expect(await svc.lastBackupAt(), now);
+  });
+
+  test('old plain backups are encrypted in place; encrypted and foreign files are left', () async {
+    final key = generateDbKey();
+    final keyed = BackupService(db, SettingsRepository(db), () async => dir,
+        clock: () => now, keep: 3, keyProvider: () async => key);
+    final plain = await svc.backupNow(); // no key provider: a plain copy
+    expect(isPlainSqlite(File(plain.path)), isTrue);
+    final foreign = File(p.join(dir.path, 'notes.db'))..writeAsStringSync('mine');
+
+    expect(await keyed.encryptLegacyBackups(), 1);
+    expect(isPlainSqlite(File(plain.path)), isFalse);
+    verifyDbKey(File(plain.path), key); // opens with the key
+    expect(foreign.readAsStringSync(), 'mine');
+    expect(await keyed.encryptLegacyBackups(), 0, reason: 'second run has nothing to do');
+    expect(Directory(dir.path).listSync().where((e) => e.path.endsWith('.pre-encrypt')), isEmpty);
   });
 }

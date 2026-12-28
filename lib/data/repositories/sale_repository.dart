@@ -240,6 +240,18 @@ class SaleRepository {
     required PaymentPlan plan,
   }) {
     if (lines.isEmpty) throw ArgumentError('cannot sell an empty cart');
+    // Defence in depth: the UI already validates, but the money rules must
+    // hold even if a bug (or another caller) builds a bad plan.
+    for (final l in lines) {
+      if (l.quantity <= 0) throw ArgumentError.value(l.quantity, 'quantity', 'must be > 0');
+    }
+    if (plan.cash < 0 || plan.bank < 0 || plan.due < 0 || plan.discount < 0) {
+      throw ArgumentError('negative amounts in the payment plan');
+    }
+    if (plan.subtotal <= 0 || plan.discount > plan.subtotal ||
+        plan.total != plan.subtotal - plan.discount || plan.total <= 0) {
+      throw ArgumentError('payment plan totals are inconsistent');
+    }
     if (plan.cash + plan.bank + plan.due != plan.total) {
       throw ArgumentError('payment plan does not add up to the total');
     }
