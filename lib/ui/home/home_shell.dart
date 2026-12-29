@@ -182,7 +182,7 @@ class HomeShell extends ConsumerWidget {
                           onTap: () => select(HomeTab.returns),
                         ),
                       if (canManage || canBuy || canCount || canExpire)
-                        const _NavHeader('المخزون'),
+                        const _NavHeader('المخزن'),
                       if (canManage)
                         _NavItem(
                           itemKey: 'nav_products',
