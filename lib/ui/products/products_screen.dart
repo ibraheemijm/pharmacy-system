@@ -1,3 +1,4 @@
+import '../theme/empty_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -107,7 +108,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
               loading: () => const Center(child: Text('جارٍ التحميل...')),
               error: (e, _) => Center(child: Text('خطأ: $e')),
               data: (hits) => hits.isEmpty
-                  ? const Center(child: Text('لا توجد أصناف مطابقة'))
+                  ? const EmptyState('لا توجد أصناف مطابقة', icon: Icons.medication_outlined)
                   : Card(
                       child: ListView.builder(
                         itemCount: hits.length,

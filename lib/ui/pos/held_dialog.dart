@@ -1,3 +1,4 @@
+import '../theme/empty_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -49,7 +50,7 @@ class _HeldDialogState extends ConsumerState<HeldDialog> {
             }
             final list = snap.data!;
             if (list.isEmpty) {
-              return const Center(child: Text('لا توجد فواتير معلّقة'));
+              return const EmptyState('لا توجد فواتير معلّقة', icon: Icons.pause_circle_outline);
             }
             return ListView(
               children: [

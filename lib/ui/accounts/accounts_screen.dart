@@ -1,3 +1,4 @@
+import '../theme/empty_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -96,7 +97,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
           width: 460,
           height: 360,
           child: entries.isEmpty
-              ? const Center(child: Text('لا توجد حركات'))
+              ? const EmptyState('لا توجد حركات', icon: Icons.receipt_long_outlined)
               : ListView(
                   key: const Key('statement_list'),
                   children: [
@@ -232,7 +233,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
           const SizedBox(height: 8),
           Expanded(
             child: _rows.isEmpty
-                ? const Center(child: Text('لا توجد حسابات'))
+                ? const EmptyState('لا توجد حسابات', icon: Icons.groups_outlined)
                 : Card(
                     child: ListView.builder(
                       itemCount: _rows.length,

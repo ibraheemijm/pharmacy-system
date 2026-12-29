@@ -7,6 +7,7 @@ import '../../data/repositories/expiry_writeoff_repository.dart';
 import '../../data/repositories/shortage_repository.dart';
 import '../../domain/expiry_radar.dart';
 import '../../domain/money.dart';
+import '../theme/app_colors.dart';
 
 String _date(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -22,6 +23,7 @@ class ReportsScreen extends ConsumerStatefulWidget {
 class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   late DateTime _day;
   DaySummary? _summary;
+  List<int>? _week;
 
   @override
   void initState() {
@@ -32,14 +34,26 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   }
 
   Future<void> _load() async {
-    final s = await ref.read(reportRepositoryProvider).day(_day);
-    if (mounted) setState(() => _summary = s);
+    final repo = ref.read(reportRepositoryProvider);
+    final s = await repo.day(_day);
+    final week = <int>[];
+    for (var i = 6; i >= 0; i--) {
+      final d = DateTime(_day.year, _day.month, _day.day - i);
+      week.add((await repo.day(d)).profit.netSales);
+    }
+    if (mounted) {
+      setState(() {
+        _summary = s;
+        _week = week;
+      });
+    }
   }
 
   void _move(int days) {
     setState(() {
       _day = DateTime(_day.year, _day.month, _day.day + days);
       _summary = null;
+      _week = null;
     });
     _load();
   }
@@ -86,17 +100,21 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               spacing: 12,
               runSpacing: 12,
               children: [
-                _card('sales', 'صافي المبيعات', s.profit.netSales, '${s.invoiceCount} فاتورة'),
-                _card('gross', 'الربح الإجمالي', s.profit.grossProfit, 'المبيعات − التكلفة'),
-                _card('net', 'صافي الربح', s.profit.netProfit, 'بعد المصروفات والإتلاف', strong: true),
-                _card('cash_in', 'كاش مستلم', s.cashIn, 'مرتجع كاش: ${formatAmount(s.cashOut)}'),
-                _card('bank', 'تحويلات بنكية (صافي)', s.bankNet, ''),
-                _card('credit', 'بيع آجل اليوم', s.creditGiven, 'ديون جديدة على العملاء'),
-                _card('refunds', 'مرتجعات المبيعات', s.refunds, ''),
-                _card('expenses', 'مصروفات', s.profit.expenses, ''),
-                _card('writeoffs', 'إتلاف وتالف (بالتكلفة)', s.profit.writeOffs, ''),
+                _card('sales', 'صافي المبيعات', s.profit.netSales, '${s.invoiceCount} فاتورة', icon: Icons.point_of_sale, color: AppColors.primary),
+                _card('gross', 'الربح الإجمالي', s.profit.grossProfit, 'المبيعات − التكلفة', icon: Icons.trending_up, color: AppColors.primary),
+                _card('net', 'صافي الربح', s.profit.netProfit, 'بعد المصروفات والإتلاف', strong: true, icon: Icons.savings_outlined, color: AppColors.primary),
+                _card('cash_in', 'كاش مستلم', s.cashIn, 'مرتجع كاش: ${formatAmount(s.cashOut)}', icon: Icons.payments_outlined, color: const Color(0xFF0369A1)),
+                _card('bank', 'تحويلات بنكية (صافي)', s.bankNet, '', icon: Icons.account_balance_outlined, color: const Color(0xFF0369A1)),
+                _card('credit', 'بيع آجل اليوم', s.creditGiven, 'ديون جديدة على العملاء', icon: Icons.receipt_long_outlined, color: AppColors.warning),
+                _card('refunds', 'مرتجعات المبيعات', s.refunds, '', icon: Icons.assignment_return_outlined, color: AppColors.warning),
+                _card('expenses', 'مصروفات', s.profit.expenses, '', icon: Icons.outbox_outlined, color: AppColors.danger),
+                _card('writeoffs', 'إتلاف وتالف (بالتكلفة)', s.profit.writeOffs, '', icon: Icons.delete_sweep_outlined, color: AppColors.danger),
               ],
             ),
+          if (_week != null) ...[
+            const SizedBox(height: 20),
+            WeekChart(values: _week!, last: _day),
+          ],
           const SizedBox(height: 20),
           const PeriodSection(),
           const SizedBox(height: 20),
@@ -110,7 +128,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     );
   }
 
-  Widget _card(String k, String title, int value, String note, {bool strong = false}) {
+  Widget _card(String k, String title, int value, String note,
+      {bool strong = false, required IconData icon, required Color color}) {
     return SizedBox(
       width: 230,
       child: Card(
@@ -119,16 +138,107 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title),
-              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(icon, size: 18, color: color),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(title)),
+                ],
+              ),
+              const SizedBox(height: 8),
               Text(
                 formatAmount(value),
                 key: Key('rep_$k'),
-                style: TextStyle(fontSize: strong ? 26 : 22, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  fontSize: strong ? 28 : 22,
+                  fontWeight: FontWeight.bold,
+                  color: strong ? color : null,
+                ),
               ),
-              if (note.isNotEmpty) Text(note, style: const TextStyle(fontSize: 12)),
+              if (note.isNotEmpty)
+                Text(note,
+                    style: const TextStyle(
+                        fontSize: 12, color: Color(0xFF64748B))),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Net sales of the 7 days ending at [last], drawn without a chart package.
+class WeekChart extends StatelessWidget {
+  const WeekChart({super.key, required this.values, required this.last});
+
+  final List<int> values;
+  final DateTime last;
+
+  @override
+  Widget build(BuildContext context) {
+    final max = values.fold<int>(0, (a, v) => v > a ? v : a);
+    return Card(
+      key: const Key('rep_week_chart'),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('صافي المبيعات لآخر 7 أيام',
+                style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 150,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (var i = 0; i < values.length; i++)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Text(formatAmount(values[i]),
+                                style: const TextStyle(fontSize: 11)),
+                            const SizedBox(height: 4),
+                            Container(
+                              height: max == 0
+                                  ? 3
+                                  : 3 + 90 * (values[i] / max),
+                              decoration: BoxDecoration(
+                                color: i == values.length - 1
+                                    ? AppColors.primary
+                                    : AppColors.primary
+                                        .withValues(alpha: 0.35),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              () {
+                                final d = DateTime(last.year, last.month,
+                                    last.day - (values.length - 1 - i));
+                                return '${d.day}/${d.month}';
+                              }(),
+                              style: const TextStyle(
+                                  fontSize: 11, color: Color(0xFF64748B)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
