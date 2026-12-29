@@ -7,7 +7,6 @@ import '../../data/repositories/product_repository.dart';
 import '../../domain/money.dart';
 import '../home/home_tab.dart';
 import '../shift/shift_actions.dart' show showSnack;
-import '../shift/shift_dialogs.dart';
 import '../shortcuts/app_shortcuts.dart';
 import 'cart.dart';
 import 'pos_actions.dart';
@@ -146,6 +145,7 @@ class _PosBodyState extends ConsumerState<_PosBody> {
               autofocus: true,
               decoration: const InputDecoration(
                 hintText: 'ابحث بالباركود أو الاسم أو المادة الفعالة (F1)',
+                prefixIcon: Icon(Icons.search),
               ),
               onChanged: (v) {
                 ref.read(posQueryProvider.notifier).set(v);
@@ -184,21 +184,28 @@ class _PosBodyState extends ConsumerState<_PosBody> {
                 Expanded(child: _CartList(cart: cart)),
                 const SizedBox(width: 12),
                 SizedBox(
-                  width: 280,
+                  width: 300,
                   child: Card(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          MoneyRow('الإجمالي', cart.total, key: const Key('pos_total')),
+                          _TotalBox(total: cart.total, count: cart.lines.length),
                           const Spacer(),
-                          FilledButton(
-                            key: const Key('pos_pay_button'),
-                            onPressed: cart.isEmpty
-                                ? null
-                                : () => payFlow(context, ref),
-                            child: const Text('دفع (F8)'),
+                          SizedBox(
+                            height: 56,
+                            child: FilledButton.icon(
+                              key: const Key('pos_pay_button'),
+                              onPressed: cart.isEmpty
+                                  ? null
+                                  : () => payFlow(context, ref),
+                              icon: const Icon(Icons.payments_outlined),
+                              label: const Text(
+                                'دفع (F8)',
+                                style: TextStyle(fontSize: 18),
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -220,6 +227,49 @@ class _PosBodyState extends ConsumerState<_PosBody> {
   }
 }
 
+class _TotalBox extends StatelessWidget {
+  const _TotalBox({required this.total, required this.count});
+
+  final int total;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      key: const Key('pos_total'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.primary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('الإجمالي', style: theme.textTheme.titleSmall),
+          Text(
+            '$count صنف',
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: const Color(0xFF64748B)),
+          ),
+          const SizedBox(height: 8),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              formatAmount(total),
+              style: theme.textTheme.displaySmall?.copyWith(
+                color: theme.colorScheme.primary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _CartList extends ConsumerWidget {
   const _CartList({required this.cart});
 
@@ -228,7 +278,19 @@ class _CartList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (cart.isEmpty) {
-      return const Card(child: Center(child: Text('السلة فارغة')));
+      return const Card(
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.shopping_cart_outlined,
+                  size: 56, color: Color(0xFFCBD5E1)),
+              SizedBox(height: 8),
+              Text('السلة فارغة'),
+            ],
+          ),
+        ),
+      );
     }
     final notifier = ref.read(cartProvider.notifier);
     return Card(
@@ -242,11 +304,18 @@ class _CartList extends ConsumerWidget {
             key: Key('cart_row_$i'),
             onTap: () => notifier.select(i),
             child: Container(
-              color: i == cart.selected
-                  ? theme.colorScheme.primary.withValues(alpha: 0.08)
-                  : null,
+              decoration: BoxDecoration(
+                color: i == cart.selected
+                    ? theme.colorScheme.primary.withValues(alpha: 0.08)
+                    : null,
+                border: i == cart.selected
+                    ? BorderDirectional(
+                        start: BorderSide(
+                            color: theme.colorScheme.primary, width: 4))
+                    : null,
+              ),
               padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               child: Row(
                 children: [
                   Expanded(
@@ -284,13 +353,21 @@ class _CartList extends ConsumerWidget {
                   ),
                   IconButton(
                     key: Key('cart_dec_$i'),
-                    icon: const Text('−'),
+                    icon: const Icon(Icons.remove_circle_outline),
                     onPressed: () => notifier.decrement(i),
                   ),
-                  Text('${l.quantity}', key: Key('cart_qty_$i')),
+                  SizedBox(
+                    width: 36,
+                    child: Text(
+                      '${l.quantity}',
+                      key: Key('cart_qty_$i'),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
                   IconButton(
                     key: Key('cart_inc_$i'),
-                    icon: const Text('+'),
+                    icon: const Icon(Icons.add_circle_outline),
                     onPressed: () {
                       if (notifier.increment(i) == CartResult.stockLimit) {
                         showSnack(context, 'لا يوجد مخزون كافٍ');
@@ -303,11 +380,14 @@ class _CartList extends ConsumerWidget {
                       formatAmount(l.lineTotal),
                       key: Key('cart_total_$i'),
                       textAlign: TextAlign.end,
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
                   IconButton(
                     key: Key('cart_remove_$i'),
-                    icon: const Text('✕'),
+                    icon: const Icon(Icons.delete_outline),
+                    color: Theme.of(context).colorScheme.error,
                     onPressed: () => notifier.remove(i),
                   ),
                       ]),

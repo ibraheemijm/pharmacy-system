@@ -39,6 +39,15 @@ flutter:
   assets:
     - assets/fonts/NotoNaskhArabic.ttf
   generate: false
+  fonts:
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/Cairo_400Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Cairo_500Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Cairo_700Bold.ttf
+          weight: 700
 
 # Bundle SQLite3MultipleCiphers (encrypted database, P6-02 / D-041).
 hooks:

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/app_providers.dart';
 import '../../domain/permissions.dart';
 import '../accounts/accounts_screen.dart';
+import '../theme/app_colors.dart';
 import '../pos/cart.dart';
 import '../pos/pos_actions.dart';
 import '../pos/pos_providers.dart';
@@ -54,6 +55,8 @@ class HomeShell extends ConsumerWidget {
     if (tab == HomeTab.reports && !canReports) tab = HomeTab.shift;
     final canSettings = session?.can(Perm.settingsManage) ?? false;
     if (tab == HomeTab.settings && !canSettings) tab = HomeTab.shift;
+
+    void select(HomeTab t) => ref.read(homeTabProvider.notifier).select(t);
 
     return Shortcuts(
       shortcuts: appShortcutMap,
@@ -147,108 +150,104 @@ class HomeShell extends ConsumerWidget {
                 Expanded(
                   child: Row(
               children: [
-                SizedBox(
+                Container(
                   key: const Key('home_nav'),
-                  width: 170,
+                  width: 190,
+                  color: AppColors.surface,
                   child: ListView(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
                     children: [
+                      if (canSell || canReturn) const _NavHeader('العمل اليومي'),
                       if (canSell)
-                        ListTile(
-                          key: const Key('nav_pos'),
+                        _NavItem(
+                          itemKey: 'nav_pos',
+                          icon: Icons.point_of_sale,
+                          label: 'البيع',
                           selected: tab == HomeTab.pos,
-                          title: const Text('البيع'),
-                          onTap: () => ref
-                              .read(homeTabProvider.notifier)
-                              .select(HomeTab.pos),
+                          onTap: () => select(HomeTab.pos),
                         ),
-                      ListTile(
-                        key: const Key('nav_shift'),
+                      _NavItem(
+                        itemKey: 'nav_shift',
+                        icon: Icons.schedule,
+                        label: 'الوردية',
                         selected: tab == HomeTab.shift,
-                        title: const Text('الوردية'),
-                        onTap: () => ref
-                            .read(homeTabProvider.notifier)
-                            .select(HomeTab.shift),
+                        onTap: () => select(HomeTab.shift),
                       ),
-                      if (canManage)
-                        ListTile(
-                          key: const Key('nav_products'),
-                          selected: tab == HomeTab.products,
-                          title: const Text('الأصناف'),
-                          onTap: () => ref
-                              .read(homeTabProvider.notifier)
-                              .select(HomeTab.products),
-                        ),
-                      if (canAccounts)
-                        ListTile(
-                          key: const Key('nav_accounts'),
-                          selected: tab == HomeTab.accounts,
-                          title: const Text('الحسابات'),
-                          onTap: () => ref
-                              .read(homeTabProvider.notifier)
-                              .select(HomeTab.accounts),
-                        ),
-                      if (canReports)
-                        ListTile(
-                          key: const Key('nav_reports'),
-                          selected: tab == HomeTab.reports,
-                          title: const Text('لوحة المالك'),
-                          onTap: () => ref
-                              .read(homeTabProvider.notifier)
-                              .select(HomeTab.reports),
-                        ),
-                      if (canSettings)
-                        ListTile(
-                          key: const Key('nav_settings'),
-                          selected: tab == HomeTab.settings,
-                          title: const Text('الإعدادات'),
-                          onTap: () => ref
-                              .read(homeTabProvider.notifier)
-                              .select(HomeTab.settings),
-                        ),
                       if (canReturn)
-                        ListTile(
-                          key: const Key('nav_returns'),
+                        _NavItem(
+                          itemKey: 'nav_returns',
+                          icon: Icons.assignment_return_outlined,
+                          label: 'المرتجعات',
                           selected: tab == HomeTab.returns,
-                          title: const Text('المرتجعات'),
-                          onTap: () => ref
-                              .read(homeTabProvider.notifier)
-                              .select(HomeTab.returns),
+                          onTap: () => select(HomeTab.returns),
+                        ),
+                      if (canManage || canBuy || canCount || canExpire)
+                        const _NavHeader('المخزون'),
+                      if (canManage)
+                        _NavItem(
+                          itemKey: 'nav_products',
+                          icon: Icons.medication_outlined,
+                          label: 'الأصناف',
+                          selected: tab == HomeTab.products,
+                          onTap: () => select(HomeTab.products),
                         ),
                       if (canBuy)
-                        ListTile(
-                          key: const Key('nav_purchases'),
+                        _NavItem(
+                          itemKey: 'nav_purchases',
+                          icon: Icons.local_shipping_outlined,
+                          label: 'المشتريات',
                           selected: tab == HomeTab.purchases,
-                          title: const Text('المشتريات'),
-                          onTap: () => ref
-                              .read(homeTabProvider.notifier)
-                              .select(HomeTab.purchases),
+                          onTap: () => select(HomeTab.purchases),
                         ),
                       if (canCount)
-                        ListTile(
-                          key: const Key('nav_count'),
+                        _NavItem(
+                          itemKey: 'nav_count',
+                          icon: Icons.fact_check_outlined,
+                          label: 'الجرد',
                           selected: tab == HomeTab.stockCount,
-                          title: const Text('الجرد'),
-                          onTap: () => ref
-                              .read(homeTabProvider.notifier)
-                              .select(HomeTab.stockCount),
+                          onTap: () => select(HomeTab.stockCount),
                         ),
                       if (canExpire)
-                        ListTile(
-                          key: const Key('nav_expired'),
+                        _NavItem(
+                          itemKey: 'nav_expired',
+                          icon: Icons.event_busy_outlined,
+                          label: 'المنتهية',
                           selected: tab == HomeTab.expired,
-                          title: const Text('المنتهية'),
-                          onTap: () => ref
-                              .read(homeTabProvider.notifier)
-                              .select(HomeTab.expired),
+                          onTap: () => select(HomeTab.expired),
                         ),
                       if (canBuy)
-                        ListTile(
-                          key: const Key('nav_shortages'),
+                        _NavItem(
+                          itemKey: 'nav_shortages',
+                          icon: Icons.warning_amber_rounded,
+                          label: 'النواقص',
                           selected: tab == HomeTab.shortages,
-                          title: const Text('النواقص'),
-                          onTap: () => ref
-                              .read(homeTabProvider.notifier)
-                              .select(HomeTab.shortages),
+                          onTap: () => select(HomeTab.shortages),
+                        ),
+                      if (canAccounts || canReports || canSettings)
+                        const _NavHeader('الإدارة'),
+                      if (canAccounts)
+                        _NavItem(
+                          itemKey: 'nav_accounts',
+                          icon: Icons.groups_outlined,
+                          label: 'الحسابات',
+                          selected: tab == HomeTab.accounts,
+                          onTap: () => select(HomeTab.accounts),
+                        ),
+                      if (canReports)
+                        _NavItem(
+                          itemKey: 'nav_reports',
+                          icon: Icons.insights_outlined,
+                          label: 'لوحة المالك',
+                          selected: tab == HomeTab.reports,
+                          onTap: () => select(HomeTab.reports),
+                        ),
+                      if (canSettings)
+                        _NavItem(
+                          itemKey: 'nav_settings',
+                          icon: Icons.settings_outlined,
+                          label: 'الإعدادات',
+                          selected: tab == HomeTab.settings,
+                          onTap: () => select(HomeTab.settings),
                         ),
                     ],
                   ),
@@ -271,6 +270,95 @@ class HomeShell extends ConsumerWidget {
                 ),
               ],
             ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavHeader extends StatelessWidget {
+  const _NavHeader(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 4),
+      child: Text(
+        title,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: const Color(0xFF64748B),
+              fontWeight: FontWeight.w700,
+            ),
+      ),
+    );
+  }
+}
+
+/// One side-nav entry: icon + label, with a coloured bar and light fill when
+/// selected. [itemKey] keeps the old `nav_*` keys the tests rely on.
+class _NavItem extends StatelessWidget {
+  const _NavItem({
+    required this.itemKey,
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String itemKey;
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? AppColors.primary : const Color(0xFF475569);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+      child: Material(
+        color: selected
+            ? AppColors.primary.withValues(alpha: 0.10)
+            : const Color(0x00000000),
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          key: Key(itemKey),
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: Container(
+            height: 42,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 4,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? AppColors.primary
+                        : const Color(0x00000000),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(icon, size: 20, color: color),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    label,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: color,
+                      fontWeight:
+                          selected ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
                 ),
               ],
             ),
